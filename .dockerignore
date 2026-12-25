@@ -1,0 +1,17 @@
+.env*
+!.env.example
+node_modules/
+*.sqlite*
+*.jsonl
+*.zip
+*.log
+dist/
+coverage/
+.git/
+*.db*
+*.sqlite3*
+pins.json
+*.pem
+*.key
+tests/
+docs/
