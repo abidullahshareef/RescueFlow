@@ -1,60 +1,35 @@
-# Architecture and failure handling
+> Phase 1 design record. The [Phase 2 pilot guide](README.md) and [deployment checklist](docs/DEPLOYMENT.md) describe the implemented scope. The pilot combines the shipment, one failure and one conversation into a single record. A repeated failure for the same AWB requires reconciliation. Carrier verification and cross-case contact suppression are release gates.
 
-~~~mermaid
-flowchart LR
-  Desk[Desk / session cookie] --> HTTP[Express]
-  Chat[Customer UUID] --> HTTP
-  Eval[Evaluator] --> HTTP
-  HTTP --> Lock[Per conversation queue]
-  Worker[Reminder and recovery timer] --> Lock
-  Lock --> Policy[Local classifier and policy]
-  Policy -. categories only .-> Model[Optional Gemini]
-  Policy --> DB[(SQLite WAL)]
-  Lock --> Client[Rate limited TMS client]
-  Poll[Open NDR poller] --> Client
-  Poll --> DB
-  Client --> Sandbox[Dellivery sandbox]
-  Client --> DB
-~~~
+# Architecture decisions · Phase 1
 
-## Storage and isolation
+**Decision proposed.** Build a modular FastAPI backend and Next.js frontend in a single repository. Use PostgreSQL as the authority for consent, assignments, event identity, outcomes and work. A supervised worker executes versioned jobs. Redis limits calls across replicas. A model can propose an interpretation but never issue a TMS action. See the [system diagram and recovery sequence](docs/architecture/SYSTEM_ARCHITECTURE.md).
 
-Startup runs idempotent schema creation in server.mjs and tms.mjs. The cases table has a random UUID, SHA-256 tenant and AWB lookup keys with a composite uniqueness constraint, and AES-256-GCM encrypted JSON with a fresh nonce per save. The JSON holds the NDR identifier, sandbox key, minimal shipment context, chat, language, proposal, timer flags, job, timestamps and verified events. The limits table persists each tenant's next permitted call. No raw feed phone, item list or original street address is retained. New addresses and customer replies remain visible in authorized chat. No transcript logging. Use encrypted volumes, protect backups and retire the pilot database and keys after the agreed retention period.
+## Five invariants
 
-One process serializes turns and worker actions per UUID. SQLite uniqueness prevents duplicate imports. Start one instance only. For multiple replicas, move the queue and rate budget into transactional shared storage, add tenant-scoped database permissions and rotate credentials via a secret manager. Store messages separately and paginate the desk before operating at larger scale. The current browser polls the entire tenant.
+1. One verified source event opens at most one conversation. An AWB may have several distinct failures.
+2. On explicit withdrawal local suppression is immediate. Provider synchronization is independent. A human claim fences automation and does not override consent.
+3. The authorized outcome, immutable operation and dispatch intent commit together. Retry the same logical action with the same key. An uncertain result triggers evidence gathering before any replay.
+4. Customer receipts, metrics and timelines use committed facts. A confirmed reattempt and a completed delivery are separate events.
+5. Customer, staff and evaluator access are distinct. Tenant identity comes from trusted credentials. Never expose a provider key or raw customer data to the model, logs or analytics.
 
-## Write lifecycle
+## Compatibility evidence
 
-1. A reason-specific prompt starts the case. Local policy validates the date window in IST or checks a six-digit PIN with the sandbox. An explicit correction clears the earlier proposal. The model can only suggest intent.
-2. A positive reply persists an action and random idempotency key before the first write. STOP persists suppression and the opt-out job together, including during human takeover.
-3. Check current shipment state. If the target already matches, reconcile directly. Otherwise POST with the same durable key across attempts, then GET again. Compare the slot and date, address fields, payment-link event, opt-out flag or RTO status. Save event names and times without free-form TMS details.
-4. A failed verification returns an error, never a simulated success. The worker rechecks pending jobs after restart. A definitive rejected operation goes to the desk when read-back confirms no change. Check the upstream status before resuming. A STOP supersedes any outstanding proposal. Already committed courier actions cannot be undone by STOP.
-5. The client spaces requests by at least 2.05 seconds per key and honors numeric Retry-After with bounded exponential retries on transient errors. The feed follows next_page and pauses between pages. Polls recur five minutes after completion. Open-feed changes during pagination are picked up on later scans. The 30-minute outreach goal needs operational monitoring.
+These versions are candidate snapshots, not release pins. No app packages, runtime services or lockfiles have been initialized in the repository. Checks used isolated scratch space. The reference sites for Next.js, FastAPI and Motion were inaccessible from the cloud proxy. Recheck current official setup instructions and advisories before installation.
 
-## Trade-offs
+| Area | Evidence and remaining check |
+|---|---|
+| Web | Node 24.22.3 meets the registry engine floor of Next.js 16.5.3 (≥20.9). React and React DOM 19.3.1 meet Next and Motion 15.0.3 peer ranges. npm metadata dry-run resolved these with TypeScript 7.1.2 and Tailwind CSS 4.3.5. Verify production compile, hydration, Tailwind integration and strict type checks under pinned pnpm. |
+| UI | Same dry-run resolved Radix UI 1.9.1, Lucide React 1.96.0, TanStack Query 5.108.9, Table 9.3.8, ECharts 6.1.0, React Hook Form 7.94.0 and Zod 4.6.7. Own only needed shadcn/ui components. Check generated components against chosen primitives. Check Table major-version APIs before writing adapters. |
+| API | uv 0.13.9 resolved Python 3.12 constraints for FastAPI 0.168.4, Pydantic 2.14.4, SQLAlchemy 2.0.59, Alembic 1.20.1, HTTPX 0.29.0, psycopg 3.3.11 and redis-py 8.2.1. Verify ASGI server, migrations, HTTP client behavior and integration tests before pinning. |
+| Persistence | Target supported PostgreSQL 17 and Redis 7.4 service families pending hosting review. Verify RLS, SKIP LOCKED, backups, quota scripts, TLS and client failover against exact service images. No extra broker in the pilot. |
+| Delivery | Docker Compose locally, GitHub Actions, managed TLS gateway, independent web/API/worker images, OpenTelemetry and sanitized logs. Require an always-on worker and streaming support. Select deployment and identity providers with client approval. |
 
-Local inference minimizes exposure and cost. Short messages, code-switching, unusual addresses and ambiguous negation remain difficult. The UI uses textContent and a restrictive content policy. Operator keyword filtering is a guardrail, not comprehensive moderation. Customer links are bearer capabilities without expiration. Require stronger identity, expiry, opt-out synchronization across unrelated shipments, monitoring, retention automation and load testing before any real deployment involving customer data.
+The [revised component review](docs/design/COMPONENT_RESEARCH.md) proposes CSS, View Transitions and WAAPI. Defer Motion and GSAP unless a verified need emerges. Earlier dependency checks remain historical. Exclude Lenis, Three.js and continuous ornamental effects from the operational bundle. Recheck [Next.js](https://nextjs.org/docs/app/getting-started/installation), [Motion](https://motion.dev/docs/react), [FastAPI](https://fastapi.tiangolo.com/) and [SQLAlchemy](https://docs.sqlalchemy.org/en/20/) when access is available. Registry metadata resolution cannot establish runtime interoperability.
 
-## Release 2 additions
+## Proposed configuration inventory
 
-Local policy handles opt-out, confirmation, abuse and protected commercial terms before provider inference. For eligible sandbox turns, pre-defined categorical indicators go to Gemini when both server settings are present. Only a single permitted intent supported by the input flags is accepted. No response text from the provider is shown to the customer. Invalid, incomplete or unsupported output produces a visible fallback status. Session counters are in memory. Conversation events are persistent.
+Phase 2 should add an .env.example with blank secret placeholders and safe flags. Split secrets per process and load real values at runtime through managed bindings. Proposed names include DATABASE_URL, REDIS_URL, OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, SESSION_KEY_REF, DATA_KEY_REF, DIGEST_KEY_REF, TMS_BASE_URL, TMS_KEY_REF, MODEL_PROVIDER, MODEL_KEY_REF, PUBLIC_ORIGIN and OTEL_EXPORTER_OTLP_ENDPOINT. Default ENABLE_EVAL, WEBHOOK_ENABLED and DISPATCH_ENABLED to false. Never place secret values in public frontend variables. Evaluator keys arrive only through the exact [request contract](docs/architecture/API_CONTRACTS.md).
 
-A separate history array preserves desk transitions, proposals, confirmations and inference events when the latest TMS timeline is refreshed. The browser merges history, customer chat and TMS timestamps. A request to change a verified outcome opens a review on the original case. A duplicate affirmative turn receives no new response. Distinct turns with identical wording cannot always be disambiguated without channel message IDs.
+## Repository plan
 
-Production requires an explicit database path and TMS key. Store the same encryption secret across restarts. Schema creation is idempotent and release 2 reads records without a history field. New brand policy settings apply to new records. The startup check cannot establish how long the host will retain a volume.
-
-## 4821 update
-
-Separate the proposal version and source message ID, confirmed job with immutable payload and idempotency key, action evidence and final delivery status. One encrypted case document holds the first three. No authoritative delivered outcome feed exists in the supplied API. All final delivery rates remain unavailable. New records index a tenant hash and NDR identifier hash. Start with a new database. Do not reuse the v2 AWB-indexed database.
-
-SQLite control stores poll progress, pilot threshold and suppression. Leases coordinate conversation handlers on one local disk with expiry and heartbeat. Keep a single production instance. The limits table uses conditional acquisition with a 2.05 second minimum gap. Feed pages yield to customer traffic. A dedicated synthetic courier table commits before the lost-response fault. Only the simulated adapter uses it. The worker shares the HTTP process and reports a heartbeat at /health. Denials or mismatches open a desk review. Never manually retry with another key. The same-case opt-out wins over desk takeover.
-
-Remaining gaps include database migration of old episodes, multi-host coordination, independently verified final status, full cohort matching, production access controls and formal incident automation. The app polls full desk snapshots with revision-aware rendering. It does not offer an incremental event stream. The model uses the REST endpoint and allowlisted feature labels. Only its constrained intent can influence routing. Language and slot/address validation remain local.
-
-## Desk sessions in v4
-
-GET /session reports authentication and workspace mode. POST /session validates the single desk credential, limits bad attempts per peer IP, and issues a random cookie. It is HttpOnly, SameSite Strict, Secure in production and valid for 12 hours. The desk_sessions table stores a digest bound to tenant, password and data secret plus absolute expiry. POST /session/logout deletes that row. Operations endpoints return JSON 401 without a browser challenge. Login and mutations require JSON and reject cross-origin browser requests. The form confirms that the browser retained the cookie before loading the desk. Polling stops on 401. The customer and evaluator routes have no dependency on operator sign-in.
-
-One shared desk account suits a private pilot only. For a public pilot use synthetic data and dedicated test access. Protect the proxy, preserve the original Host, configure edge throttling and keep evaluation disabled outside the agreed window. A proxy can make multiple users share a login rate limit. Introduce per-user identities and an access audit before real customer use.
-
-The classifier uses an abort timeout of 12.5 seconds per request and one retry with jitter for HTTP 503. This retry covers classification alone and never submits another courier write. A failure still reports local fallback.
+The [implementation plan](docs/IMPLEMENTATION_PLAN.md) reserves apps/web, apps/api, packages/contracts, infra and scripts. Use pnpm and uv frozen installs with reviewed lockfiles. Generate client types from the reviewed service contract. The [documentation index](README.md) links each owner’s detailed decisions.

@@ -1,37 +1,25 @@
-# Dellivery NDR Rescue
-## Pilot discovery and scope
+# Dellivery NDR Rescue · discovery for review
 
-**Decision.** Start with a chat pilot for cash-on-delivery (COD) shipments. Give customers a way to fix a failed delivery while the courier can still act. Keep the NDR desk in control of exceptions.
+**Status — evidence incomplete.** The repository was empty. The uploaded blueprint is the only first-party input reviewed. This is a greenfield pilot. No prior implementation, production results or customer data were available.
 
-### Who needs what today?
+## Evidence ledger
 
-About 18% of COD shipments fail on the first attempt, generating a non-delivery report (NDR). A 40-person Gurugram desk calls customers from a spreadsheet, reaches about 35%, and often reaches them too late. Each return to origin (RTO) costs the brand ₹150–200 in freight.
+| Input | What we could establish | What remains open |
+|---|---|---|
+| [Pilot v1.1](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797841775583-dellivery_pack_v1.1.zip) | Cloud proxy rejected HTTPS CONNECT with 403 before download | ZIP inventory, client brief and kickoff transcript unavailable. Zero rows inspected of the expected 2,000 events and 300 dialogues. No distribution or accuracy estimates. |
+| [TMS documentation and sandbox](https://d2fx6o52qv8n2b.cloudfront.net/) | Same proxy failure. Eight operations and 30 requests/min/key are reported in the supplied blueprint | No verified auth, payloads, timeline semantics or idempotency horizon. No tenant or key created. |
+| Design references | Carganix and Mpillar pages blocked at CONNECT. Brief describes desired characteristics | Original compositions use graphite surfaces and the supplied lime accent. All values and dialogues in visuals are synthetic. |
 
-Customers need a quick way to correct details or decline delivery in their language. Desk agents need a shared timeline and immediate takeover. Couriers need one accurate instruction in the transport management system (TMS). The ops lead and brands need evidence that more parcels arrive at an acceptable cost.
+**Intake before sign-off.** Upload the original ZIP via an approved private channel or enable its host. With approved access, fingerprint the archive, safely inventory files and reconcile brief vs kickoff instructions in a decision log. Count parsed, duplicate, invalid and unlinked records. Cross-tab reason by brand and language, repeated attempts, elapsed times, missing slots and PII. Review all dialogues for corrections, consent, negation, switching and permitted actions using the [protocol](testing/EVALUATION.md). Replace provisional mappings with evidence. Inspect official schemas and tenant creation instructions before creating an isolated sandbox. Verify documented reads and authorized disposable writes. Record disagreements and revisit the scope.
 
-### What the pilot covers
+## Problem and current workflow
 
-- Poll the paginated TMS feed, deduplicate by tenant and NDR ID, and start a WhatsApp-style web chat within 30 minutes of the failed attempt. Track historical imports separately. In the pilot pack, 613 of 2,000 events lack a language preference. Offer a language choice and adapt to English, Hinglish, Hindi or Tamil as the customer replies.
-- For unreachable customers or future delivery requests, collect a date and slot. Offer today through three days ahead in IST, excluding Sundays. For address issues, collect the house or flat number, street, landmark, city and six-digit pincode. Check serviceability with the TMS. Preserve other details if the customer corrects one field.
-- For cash shortfalls, offer prepaid. The TMS sends the link. For disputed orders, clarify once and respect a confirmed refusal. Read back the proposed change and get explicit confirmation before committing it. A correction invalidates the prior confirmation.
-- Send one reminder after silence, then hand off to the desk. Pause automation on takeover. End abusive exchanges politely without changing the shipment. On STOP, immediately suppress outreach, cancel reminders and register the opt-out in the TMS.
+The brief describes 2,000 D2C brands, roughly 18% first-attempt failure for cash on delivery and ₹150–₹200 per return to origin (RTO). These are planning inputs. The proposed pilot cannot establish savings from these figures alone.
 
-**Outside scope.** Live WhatsApp provisioning, voice calls, payment collection, route changes and refund decisions. Never promise refunds, discounts or free delivery.
+Known outline: attempt fails → transport management system (TMS) records non-delivery report (NDR) → another attempt or return may follow. Unknowns include who contacts the customer today, the cut-off for intervention, how a correction is verified and how agents learn that a write succeeded. Validate each with operations. A missed call, a disputed order and a wrong gate need different responses. A mistaken return or double booking can cost more than a missed opportunity.
 
-### Four-week scorecard
+## Decisions to test
 
-| Measure | Definition and target |
-|---|---|
-| RTO rate | Returned shipments / all pilot COD shipments with final status. Verify the baseline cohort with ops before comparing 31% with the target below 24%. |
-| Re-attempt success | Delivered on first re-attempt / shipments with a completed first re-attempt. Target above 70%. |
-| Resolution time | Median time from failed attempt to verified resolution, under two hours. Report pending cases and their age separately. |
-| Outreach | Target 100% of eligible new NDRs messaged within 30 minutes. Track reply rate separately from outreach and compare with the desk’s 35% reach. |
-| Rescue and cost | Track confirmed recovery actions separately from actual deliveries. Divide pilot operating cost by distinct NDR shipments subsequently delivered. Investigate costs above ₹10 per rescue. |
+Start with secure web chat, a monitored queue and evidence-backed TMS actions. Count confirmed reattempts independently of final delivery. Route weak or conflicting evidence to a human. Confirm with the client who may approve returns, the customer authentication channel, consent scope, brand defaults, time zones, reminder timing, applicable retention and the comparison cohort for impact. Until clarified, restrict outbound delivery, reject unverified changes and keep live traffic disabled.
 
-### Launch risks and week-one checks
-
-A lost response can hide a successful booking. Persist one idempotency key per confirmed action, reuse it on retries and reconcile the TMS timeline before declaring success. Respect the 30 requests/minute per-key limit and reserve capacity for customer actions. Keep personal data out of model inputs and logs.
-
-Compare pilot and matched manual cohorts by brand, failure reason and attempt number. Review duplicate bookings, opt-out violations, wrong slots and overdue handoffs daily. Pause affected automation on a duplicate or post-opt-out message. Agree reminder timing, desk coverage and the source of final delivery outcomes with ops before rollout.
-
-*Sources — Dellivery pilot pack v1.1, client brief, kickoff transcript, NDR events and sample conversations, plus the [TMS sandbox reference](https://d2fx6o52qv8n2b.cloudfront.net/).*
+See [requirements and risks](product/PRD.md) and [review plan](IMPLEMENTATION_PLAN.md).
