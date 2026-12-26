@@ -537,6 +537,14 @@ kbd,
   display: grid;
   gap: 6px;
 }
+/* Keep the composer and ownership controls clear when a conversation is open. */
+body:has(.chat-case) .toast-list {
+  top: max(12px, env(safe-area-inset-top));
+  bottom: auto;
+  right: 50%;
+  translate: 50% 0;
+  width: max-content;
+}
 .notice {
   display: flex;
   align-items: center;

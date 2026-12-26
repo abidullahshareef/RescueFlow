@@ -47,6 +47,8 @@ test("desk, inspection, theme persistence, keyboard search and logout", async ({
     page.getByRole("heading", { name: "Demo workspace" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Continue as viewer" }).click();
+  // Wait for the viewer session before a new document can cancel the login.
+  await expect(page.getByLabel("Account and navigation")).toBeVisible();
   await page.goto("/settings/brands");
   await expect(
     page.locator("details").first().getByRole("combobox"),
@@ -61,6 +63,7 @@ test("shipment filtering, sorting, paging, empty, failure and retry", async ({
   await expect(first).toBeVisible();
   const id = await first.innerText();
   await page.getByLabel("Next page").click();
+  await expect(page.locator(".pager")).toContainText("11 – 20 of");
   await expect(first).not.toHaveText(id);
   await page.getByLabel("Previous page").click();
   await expect(first).toHaveText(id);

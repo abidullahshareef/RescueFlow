@@ -471,13 +471,16 @@ function Queue({
     [owner, selectOwner] = useState(""),
     [offset, page] = useState(0);
   const limit = review ? 6 : 10;
+  const normalizedQuery = query.trim();
   useEffect(() => {
+    // Initial render and whitespace-only edits must not reset a paged queue.
+    if (normalizedQuery === term) return;
     const t = setTimeout(() => {
-      search(query.trim());
+      search(normalizedQuery);
       page(0);
     }, 225);
     return () => clearTimeout(t);
-  }, [query]);
+  }, [normalizedQuery, term]);
   const qs = new URLSearchParams({
     ...scope,
     owner,
@@ -685,7 +688,14 @@ function Queue({
                     </span>
                   </td>
                   <td className="mono">
-                    <button className="awb-link" onClick={() => choose(s.awb)}>
+                    <button
+                      className="awb-link"
+                      onClick={(e) => {
+                        // WebKit does not focus clicked buttons by default. Restore this row on close.
+                        e.currentTarget.focus({ preventScroll: true });
+                        choose(s.awb);
+                      }}
+                    >
                       {s.awb}
                     </button>
                   </td>
