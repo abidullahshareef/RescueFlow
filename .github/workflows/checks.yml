@@ -10,8 +10,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
         with:
           version: "0.13.9"
       - run: uv sync --project apps/api --frozen --python 3.12
@@ -25,11 +25,11 @@ jobs:
       matrix:
         browser: [chromium, firefox, webkit]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         with:
           version: "0.13.9"
       - run: npm install --global pnpm@11.25.0
@@ -39,3 +39,4 @@ jobs:
         env:
           BROWSER: ${{ matrix.browser }}
           CHROMIUM_PATH: bundled
+          PW_REPORTERS: list,github

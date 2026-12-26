@@ -41,7 +41,7 @@ web_pid=$!
 for _ in {1..90}; do
   kill -0 "$api_pid" "$web_pid" || exit 1
   if curl -fs --max-time 2 "$API_ORIGIN/health/ready" | grep -q '"demo":true' && curl -fs --max-time 2 "$BASE_URL/api/v1/config" | grep -q '"demo":true'; then
-    (cd apps/web && AXE=1 node_modules/.bin/playwright test --project="${BROWSER:-chromium}" --reporter=list)
+    (cd apps/web && AXE=1 node_modules/.bin/playwright test --project="${BROWSER:-chromium}" --reporter="${PW_REPORTERS:-list}")
     exit 0
   fi
   sleep 1
