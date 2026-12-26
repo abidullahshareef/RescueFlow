@@ -19,3 +19,4 @@ dist/
 *.key
 apps/web/next-env.d.ts
 test-results-*/
+.vercel/

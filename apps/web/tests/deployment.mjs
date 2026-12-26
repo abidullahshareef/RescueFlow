@@ -1,5 +1,24 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
+
+test("Vercel Services builds the web workspace with the private API check", () => {
+  const read = (path) =>
+    JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
+  const root = read("../../../vercel.json");
+  const web = root.services.web;
+  assert.equal(web.root, "apps/web");
+  assert.equal(web.framework, "nextjs");
+  assert.deepEqual(root.rewrites, [
+    { source: "/(.*)", destination: { type: "service", service: "web" } },
+  ]);
+  const direct = read("../vercel.json");
+  const { packageManager } = read("../../../package.json");
+  assert.ok(web.installCommand.includes(packageManager));
+  assert.equal(web.installCommand, direct.installCommand);
+  assert.equal(web.buildCommand, direct.buildCommand);
+  assert.match(web.buildCommand, /^node check-deployment\.mjs --backend && /);
+});
 
 process.env.VERCEL = "1";
 process.env.VERCEL_ENV = "production";

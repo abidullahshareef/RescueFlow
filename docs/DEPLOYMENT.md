@@ -35,14 +35,21 @@ python -m rescue.bootstrap admin@example.org "Pilot admin" admin --brand Pilot
 | Project setting | Value |
 |---|---|
 | Git repository and production branch | `abidullahshareef/RescueFlow` · `main` |
-| Root Directory | `apps/web`, with files outside the root included for the workspace lockfile and shared contracts |
-| Framework and Node.js | Next.js · Node.js 24 |
-| Install and output | Use the pnpm workspace and Next.js defaults. Enable Corepack for the pinned pnpm version if required. Remove any old npm, Express or static output overrides. |
-| Build | [vercel.json](../apps/web/vercel.json) checks the private backend before running the web build |
+| Root Directory | Repository root (leave the directory field empty) |
+| Framework and Node.js | Services · Node.js 24 |
+| Install and output | Leave dashboard overrides off. The repository pins pnpm for the workspace install and uses the Next.js output defaults. |
+| Build and routing | [Root vercel.json](../vercel.json) declares the Next.js service at `apps/web` and routes all paths to it. The build checks the private backend first. |
 | Production environment | `API_ORIGIN` is the HTTPS origin of the API without a path, credentials or `/api` suffix. Set `RESCUE_WEB_ORIGIN` only to override the default `https://rescueflow-theta.vercel.app` for the probe. |
 | System variables | Expose Vercel's system environment variables for the Git revision header. Keep database credentials and encryption keys on the API service only. |
 
 Redeploy the latest `main` commit after changing settings. Subsequent pushes trigger Vercel through its Git integration. The optional Render service is configured to follow `main` after checks pass. For the initial setup, deploy the API before the web build. For API contract changes, deploy backward-compatible endpoints before switching clients. Give previews a separate database and API with matching web origin. Never grant arbitrary preview domains production write access.
+
+#### Diagnosing a failed build
+
+- `MISSING_SERVICES` means the Services preset did not find a service declaration at the configured root. Check that Vercel cloned the latest `main` revision. A redeployment of a previous commit uses its previous files. The [Render blueprint](../render.yaml) configures the separate API host. Vercel only reads its own configuration.
+- For an existing project that deliberately uses `apps/web` as its Root Directory, choose the Next.js preset and enable files outside the root. This uses [the web-only configuration](../apps/web/vercel.json). Keep the Services preset paired with the repository root.
+- An `API_ORIGIN` error means the web build needs the address of a running FastAPI service. Creating a blueprint file in Git does not provision a service. If the initial API deployment is waiting on web checks, deploy the API manually once, confirm readiness, then redeploy the current web commit.
+- A preview needs its own API and matching `RESCUE_WEB_ORIGIN` and `RESCUE_ORIGIN`. Use a stable preview domain. Keep production credentials scoped to production.
 
 ### 3. Verify a release
 

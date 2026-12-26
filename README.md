@@ -121,7 +121,7 @@ For an address issue, try a fictional street, demo PIN `560001` and a landmark. 
 
 ## Deploy the private pilot
 
-[Configure Vercel and FastAPI](docs/DEPLOYMENT.md#vercel-and-a-hosted-api) before sending traffic. Vercel builds the Next.js workspace in `apps/web` from `main`. It needs a separate private API with persistent storage. [Check the current deployment](https://vercel.com/mas-5067/rescueflow) and compare its revision to GitHub with `node apps/web/check-deployment.mjs "$(git rev-parse HEAD)"`. The GitHub badge above reports application tests only.
+[Configure Vercel and FastAPI](docs/DEPLOYMENT.md#vercel-and-a-hosted-api) before sending traffic. Vercel uses the [Services configuration](vercel.json) at the repository root to build `apps/web` from `main`. It needs a separate private API with persistent storage. [Check the current deployment](https://vercel.com/mas-5067/rescueflow) and compare its revision to GitHub with `node apps/web/check-deployment.mjs "$(git rev-parse HEAD)"`. The GitHub badge above reports application tests only.
 
 ## Verify a change
 
