@@ -1,0 +1,42 @@
+name: RescueFlow checks
+on:
+  pull_request:
+  push:
+    branches: [main, phase-2-pilot]
+permissions:
+  contents: read
+jobs:
+  documentation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.13.9"
+      - run: uv sync --project apps/api --frozen --python 3.12
+      - run: apps/api/.venv/bin/python scripts/docs.py --check
+
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.13.9"
+      - run: npm install --global pnpm@11.25.0
+      - run: bash scripts/install.sh
+      - run: apps/web/node_modules/.bin/playwright install --with-deps ${{ matrix.browser }}
+      - run: bash scripts/verify.sh
+        env:
+          BROWSER: ${{ matrix.browser }}
+          CHROMIUM_PATH: bundled
+          PW_REPORTERS: list,github

@@ -1,72 +1,130 @@
-# RescueFlow AI · v4
+<p align="center"><img src="apps/web/app/icon.svg" width="52" height="52" alt=""></p>
 
-## Upgrading from the Windows v3 project
+<h1 align="center">RescueFlow</h1>
 
-See [Windows quick start](docs/windows-quickstart.md) for the direct ZIP migration.
+<p align="center"><strong>Recover failed deliveries with the customer in control.</strong></p>
 
-Stop the old process with Ctrl+C before using its database. Keep the original folder as your backup. Extract this project into a new folder. From the new folder run npm ci. Copy the active .env file and your data into the new folder before starting v4. With the default DB_PATH the sandbox uses flow.sqlite and the unconfigured demo uses demo.sqlite. Copy any matching -wal and -shm files with the database while it is stopped. Keep DATA_SECRET unchanged. For a custom DB_PATH use a separate backup of that database and verify the path before launch. Never run two copies against the same tenant.
+<p align="center">
+  <a href="#run-the-pilot">Quick start</a> ·
+  <a href="#follow-a-case">Demo walkthrough</a> ·
+  <a href="ARCHITECTURE.md">Architecture</a> ·
+  <a href="docs/REFERENCE.md">API &amp; data</a> ·
+  <a href="docs/README.md">All guides</a>
+</p>
 
-Use npm start, keep it open and visit http://127.0.0.1:3000. Always use the same host. Sign in as desk with only the value of OPS_PASSWORD in the active environment. If you see a browser-native credential prompt, check the port and close stale v3 tabs. The new form is part of the page and never uses Basic authentication. Under local development use HTTP on loopback. Under NODE_ENV=production use an HTTPS host. The reverse proxy must preserve Host and cookies.
+[![RescueFlow checks on the Phase 2 branch](https://github.com/abidullahshareef/RescueFlow/actions/workflows/checks.yml/badge.svg?branch=phase-2-pilot)](https://github.com/abidullahshareef/RescueFlow/actions?query=branch%3Aphase-2-pilot)
+[**Phase 2 pilot**](https://github.com/abidullahshareef/RescueFlow/tree/phase-2-pilot) · [Verification record](docs/quality/COMPONENT_VERIFICATION.md) · [Deployment checklist](docs/DEPLOYMENT.md)
 
-A visible inbox tab refreshes every 2.5 seconds. Signing out revokes the current session. Password changes invalidate older sessions after restart. No server secret belongs in the browser. Customer chat links are separate confidential URLs. The six-case demo allows one-click entry when OPS_PASSWORD is absent. To try the form without importing from the TMS set a local OPS_PASSWORD and leave TMS_KEY blank.
+A failed delivery creates a non-delivery report (NDR). RescueFlow opens a conversation, asks the customer what should happen next, and sends unclear cases to an operator. The desk counts a rescue only when a new delivery attempt is confirmed. The final delivery is a separate outcome.
 
-## Quick demo
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screens/desk-dark.png">
+  <img src="docs/screens/desk-light.png" alt="Recovery desk showing reattempts by intake time, cases approaching cutoff and the human review queue" width="100%">
+</picture>
 
-Node 24 and SQLite. Run npm ci and npm start. Visit http://127.0.0.1:3000 with no demo credentials. On phones select a queue item first. Choose 4821 and Open customer chat. Controls can reset the demo with or without response loss, pause automation or advance the demo clock by one reminder interval. A reset affects all demo users. Use a separate private database for each review. No actual WhatsApp, payments or voice.
+[Precision Light](docs/screens/desk-light.png) · [Obsidian Dark](docs/screens/desk-dark.png) · [View 60 browser captures across phone, tablet and desktop](docs/quality/Browser-review.pdf)
 
-The demo database is created automatically on first run. npm run seed is optional. No .env file is required for demo use.
+> [!IMPORTANT]
+> This branch uses **synthetic shipments and simulated carrier actions**. The demo lets anyone with access select an admin role. Keep it private and use fictional data. Real carrier updates, customer identity verification and outbound messaging still require integration.
 
-The demo clock begins on Wednesday 23 December 2026 at 09:30 IST. Times are frozen between manual advances. The pilot assumes morning 09–12, afternoon 12–17 and evening 17–20 IST. Only named slots are sent to Dellivery. The reference does not guarantee those hours. Confirm the windows before real operations. A new sandbox configuration always uses the wall clock.
+## Run the pilot
 
-See docs/verification.md for v4 gates, docs/screenshots/ for the tested demo UI, and docs/walkthrough.md for rehearsal. The extracted v4 archive passed clean installation, build/typecheck, lint, 19 automated tests, responsive end-to-end browser checks, all five fresh-sandbox write-back checks and the live sandbox browser flow. Live Gemini and hosting remain unverified.
+Use Node.js 24, pnpm 11.25.0, Python 3.12, uv, Bash 4.3+ and curl. The default branch contains a separate v4 application. For a fresh checkout, select the pilot explicitly.
 
-## Connect the sandbox
+```bash
+git clone --branch phase-2-pilot https://github.com/abidullahshareef/RescueFlow.git
+cd RescueFlow
+bash scripts/install.sh
+bash scripts/demo.sh
+```
 
-Copy .env.example to .env. Generate an independent long random OPS_PASSWORD and DATA_SECRET (at least 32 characters, e.g. openssl rand -hex 32 each). Keep the secret for the lifetime of the database. Desk login is **desk** with that password. Never publish .env. [Official TMS reference](https://d2fx6o52qv8n2b.cloudfront.net/). Request a fresh sandbox key via POST /v1/sandbox/tenants with JSON {"name":"RescueFlow pilot"} on that host. Put only that test key in TMS_KEY, restart, and watch the page import. Empty TMS_KEY selects simulation for the desk. The evaluator always requires its own real key.
+Open **/dashboard** on web port **3000**. The script migrates SQLite, seeds 1,900 shipments across six brands and starts the API and embedded worker on port 8100. The demo runs without provider credentials. Press **Ctrl+C** to stop both servers.
 
-ENABLE_EVAL=true enables these endpoints. Keep disabled outside judging. The conversation UUID is a confidential bearer capability. An evaluator tenant is visible to the desk only when its key equals TMS_KEY.
+<details>
+<summary><strong>Check readiness, change ports or recover an empty chart</strong></summary>
 
-    POST /api/eval/conversations
-    {"awb":"<sandbox AWB>","tms_api_key":"<sandbox key>"}
-    → {"conversation_id":"<uuid>","messages":[{"text":"..."}]}
+Run these from another terminal with the default ports.
 
-    POST /api/eval/conversations/<uuid>/messages
-    {"text":"tomorrow morning"}
-    → {"messages":[{"text":"..."}]}
+```bash
+curl -fsS http://127.0.0.1:8100/health/ready
+curl -fsS http://127.0.0.1:3000/api/v1/config
+```
 
-Use Content-Type application/json. Send a separate affirmative reply after read-back. STOP returns an empty messages array on success. Allow for TMS latency. A 503 means no verified success can be reported. Inspect the timeline before acting. GET /health checks liveness. GET /ready reports storage, sync, provider counters and mode. A failed feed sync returns 503 until the next successful poll.
+Both responses should include `"demo":true`. The first also includes `"status":"ready"`. If the ports are busy, use `DEMO_WEB_PORT=3200 DEMO_API_PORT=8200 bash scripts/demo.sh`.
 
-BRAND sets the desk name. Set PILOT_COST_INR to the total spend for the loaded cohort to show cost per verified recovery action. Actual delivered rescue cost needs final delivery outcomes. Visible chat refreshes every 2.5 seconds. The one reminder defaults to 15 minutes of silence with desk handoff after another 15 minutes. The worker checks every 30 seconds.
+The script preserves `apps/api/demo.db` between runs. Keep it together with `apps/api/rescue.key`. Seeded timestamps stay fixed while the chart window moves. Select **Last 30 days** or create a fresh case to see activity.
 
-## AI and scope
+</details>
 
-A local character-trigram nearest-example classifier plus a multilingual state machine works without accounts. English, Hinglish, Hindi and Tamil templates cover delivery slots, refusal, corrected addresses and prepaid. The explicit confirmation parser is intentionally narrow. Use commas for address components and retain the shipment city. An optional Gemini classifier is disabled by default. Only after approval and checking billing, configure GEMINI_API_KEY and GEMINI_MODEL for a supported [Interactions structured output model](https://ai.google.dev/gemini-api/docs/structured-output). Only fixed feature names are sent. No model can emit user-facing promises or approve a write. A local HTTP stand-in verified the Gemini request and response contract. Live account access remains unverified.
+## Follow a case
 
-The web chat simulates the channel. No WhatsApp, voice, refunds, real payments, delivery tracking after a recovery action or multi-user account management. No production SLA claim. The service uses one conversation per tenant and AWB for this pilot. A subsequent independent NDR for a previously resolved AWB needs a new episode design. Contacts count opening messages created, not customer receipts. The rescue percentage counts verified recovery actions divided by all cases, excluding RTO and STOP from the numerator. Resolved counts verified outcomes including STOP. Median minutes run from attempted_at to verification. Historical attempts are included. See [discovery](docs/discovery.md) for the intended four-week measures.
+| Step | What to do | What to look for |
+| --- | --- | --- |
+| 1 · Intake | Open **Shipments → New case**. Enter a unique fictional air waybill (AWB) such as `RFTEST001`. Choose Orbit, Customer unreachable and English. | The shipment inspector opens with a timeline. |
+| 2 · Customer | Open **Customer demo → Reschedule**. Pick a date and time in IST. | The customer can review the proposed slot before anything is queued. |
+| 3 · Confirm | Confirm once. Use a second staff tab to search for the AWB with **Ctrl/⌘ K**. | The worker checks the simulated carrier record before issuing a receipt. The queue updates automatically. |
+| 4 · Handoff | Search for `DLV82740193`. Open the conversation and choose **Take over case**. | Automation pauses. Edit the Hinglish suggestion before sending. **Resume agent** releases ownership when safe. |
 
-## Verification
+<details>
+<summary><strong>See the customer and operator views</strong></summary>
 
-    npm run build
-    npm run lint
-    npm test
-    npx playwright install --with-deps chromium
-    npm run e2e
-    node tests/sandbox.mjs --fresh
-    node tests/live-browser.mjs --fresh
-    npm run evaluate -- /absolute/path/to/sample_conversations.jsonl
+<table>
+<tr><th width="27%">Customer chat</th><th>Operator handoff</th></tr>
+<tr>
+<td valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screens/customer-dark.png">
+  <img src="docs/screens/customer-light.png" width="100%" alt="Customer choosing a recovery option on a phone">
+</picture>
+</td>
+<td valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screens/handoff-dark.png">
+  <img src="docs/screens/handoff-light.png" width="100%" alt="Operator reviewing the customer transcript, evidence and an unsent suggested reply">
+</picture>
+</td>
+</tr>
+</table>
 
-The build typechecks backend JavaScript and checks browser syntax. There is no bundler. Lint checks Prettier formatting. E2E uses a disposable in-memory server and regenerates mobile and desk captures under evidence/. CHROMIUM can point at an installed executable. The two --fresh checks create separate sandbox tenants and change only those test records. They are not part of CI. Download the [pilot pack](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797841775583-dellivery_pack_v1.1.zip) outside the repository. See [evidence](docs/verification.md) and [study guide](docs/walkthrough.md).
+The customer can use English, Hindi, Hinglish or Tamil. Try **कल सुबह**, **Kal subah** or **நாளை காலை** in a new unreachable-customer case. Sending **STOP** suppresses further automation for that case. Use a fresh case for another scenario.
 
-## Container and deploy
+</details>
 
-    docker build -t rescueflow .
-    docker volume create rescue-data
-    docker run --rm -p 127.0.0.1:3000:3000 --env-file .env -e HOST=0.0.0.0 -e DB_PATH=/data/flow.sqlite -v rescue-data:/data rescueflow
+<details>
+<summary><strong>Explore permissions and more recovery scenarios</strong></summary>
 
-The Docker image requires OPS_PASSWORD, DATA_SECRET and a fresh TMS_KEY. Use npm start for simulation. On an approved host use a single always-on Node 24 process or Docker instance, writable persistent volume at /data owned by the node user, HOST=0.0.0.0, NODE_ENV=production, DB_PATH=/data/flow.sqlite, managed secrets and a TLS reverse proxy. Disable request body, chat path and credential logging. Enforce edge request limits, long upstream timeouts, and restrict evaluator access to the agreed window. Verify /ready, desk login, a fresh sandbox flow and persistence after restart. Monitor availability through January 31. An ephemeral serverless filesystem loses state. Docker, hosting and CI execution are unverified.
+Sign out in the account menu and choose a demo role.
 
-## Handoff and AI assistance
+| Role | Capabilities |
+| --- | --- |
+| Viewer | Inspect shipments, conversations, audit records, policies and analytics. |
+| Operator | Also claim cases, reply as the assigned owner and return eligible cases to automation. |
+| Admin | Also create cases and change versioned brand policies. |
 
-Copy the unzipped project including .github, .gitignore and .env.example into your own empty repository. Inspect git status and the staged diff for credentials, local databases, archives and pilot data before committing. No remote is configured by this project.
+For an address issue, try a fictional street, demo PIN `560001` and a landmark. For an order the customer does not recognize, check for human escalation. A change from cash on delivery to prepaid only changes the requested payment mode. See the [conversation guide](apps/api/ENGINE.md) for consent and return rules.
 
-Codex generated the implementation, tests, supporting documentation and screenshots, read the supplied discovery draft, inspected the pilot and tested the sandbox. Sample labels and phrases informed the classifier and policies. In release 2 Codex added a mock HTTP provider, independent adversarial tests, field-level scoring, fixes to address parsing and review handling, and fresh-tenant browser verification. In release 4 Codex implemented the form and session lifecycle, redrew the login illustration, rebuilt the desk and chat layouts, added a single retry for Gemini 503s and updated tests. See the v4 verification log for limits. In release 3 Codex added versioned confirmations, tested stale and duplicate messages, redesigned the desk and mobile chat, and fixed a duplicate DOM identifier found in a real browser run. Abid should personally review, modify and explain the code and accurately disclose this assistance. No personal walkthrough or submission was performed.
+</details>
+
+## Inside the pilot
+
+<!-- project:begin -->
+**Next.js 16.5.3** · React 19.3.1 · FastAPI 0.168.4 · [11 SQL tables](docs/REFERENCE.md#database) · Alembic `002`
+<!-- project:end -->
+
+| Area | Start here |
+| --- | --- |
+| Understand a decision | [Architecture and diagrams](ARCHITECTURE.md) · [Language and policy engine](apps/api/ENGINE.md) |
+| Build a client | [Routes, inputs and database keys](docs/REFERENCE.md) · [TypeScript contracts](packages/contracts/index.ts) |
+| Operate a private instance | [API configuration](apps/api/README.md) · [Deployment and rollback](docs/DEPLOYMENT.md) · [Security](SECURITY.md) |
+| Change or test the application | [Contributing](CONTRIBUTING.md) · [Browser verification](docs/quality/COMPONENT_VERIFICATION.md) |
+| Plan a live pilot | [Carrier integration](docs/integrations/TMS_INTEGRATION.md) · [Release gates](docs/DEPLOYMENT.md#external-gates) |
+
+## Verify a change
+
+From a clean checkout after installation, run the production checks on an isolated database.
+
+```bash
+bash scripts/verify.sh
+```
+
+This runs Ruff, pytest, TypeScript, the production build, Alembic checks and Chromium journeys with desktop axe scans. It expects Chromium at `/usr/bin/chromium`. See [browser setup and targeted checks](CONTRIBUTING.md#run-checks) for a bundled browser, Firefox, WebKit or a separate PostgreSQL and Redis test.

@@ -1,38 +1,13 @@
 {
-  "name": "rescueflow-ai",
-  "version": "4.0.0",
-  "description": "Multilingual delivery recovery desk with verified courier updates",
-  "main": "server.mjs",
-  "directories": {
-    "doc": "docs"
-  },
-  "scripts": {
-    "start": "node --env-file-if-exists=.env server.mjs",
-    "build": "npm run typecheck && node --check public/app.js",
-    "typecheck": "tsc --allowJs --checkJs --noEmit --skipLibCheck --target esnext --module nodenext --types node --strict false agent.mjs tms.mjs model.mjs demo.mjs server.mjs",
-    "lint": "prettier --check \"*.mjs\" \"public/*.{html,js,css}\" \"tests/*.mjs\"",
-    "test": "node --test tests/*.test.mjs",
-    "e2e": "node tests/browser.mjs",
-    "evaluate": "node tests/evaluate.mjs",
-    "format": "prettier --write \"*.mjs\" \"public/*.{html,js,css}\" \"tests/*.mjs\"",
-    "seed": "node --env-file-if-exists=.env seed.mjs"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs",
-  "dependencies": {
-    "express": "^5.3.0"
-  },
-  "devDependencies": {
-    "@types/express": "^5.0.6",
-    "@types/node": "^26.6.12",
-    "playwright": "^1.66.1",
-    "prettier": "^3.10.3",
-    "typescript": "^7.1.2"
-  },
+  "name": "rescueflow",
+  "version": "0.1.0",
   "private": true,
-  "engines": {
-    "node": ">=24"
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "dev": "pnpm --filter web dev",
+    "build": "pnpm --filter web build",
+    "start": "pnpm --filter web start",
+    "typecheck": "pnpm --filter web typecheck",
+    "test:e2e": "pnpm --filter web test:e2e"
   }
 }

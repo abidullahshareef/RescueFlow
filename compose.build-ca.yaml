@@ -1,0 +1,12 @@
+# Optional corporate TLS bundle mounted only during dependency resolution.
+x-build-trust: &trust
+  build:
+    secrets: [build_ca]
+services:
+  api: *trust
+  worker: *trust
+  migrate: *trust
+  web: *trust
+secrets:
+  build_ca:
+    file: ${BUILD_CA_FILE:-/etc/ssl/certs/ca-certificates.crt}

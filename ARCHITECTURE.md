@@ -1,60 +1,151 @@
-# Architecture and failure handling
+# How RescueFlow handles a failed delivery
 
-~~~mermaid
-flowchart LR
-  Desk[Desk / session cookie] --> HTTP[Express]
-  Chat[Customer UUID] --> HTTP
-  Eval[Evaluator] --> HTTP
-  HTTP --> Lock[Per conversation queue]
-  Worker[Reminder and recovery timer] --> Lock
-  Lock --> Policy[Local classifier and policy]
-  Policy -. categories only .-> Model[Optional Gemini]
-  Policy --> DB[(SQLite WAL)]
-  Lock --> Client[Rate limited TMS client]
-  Poll[Open NDR poller] --> Client
-  Poll --> DB
-  Client --> Sandbox[Dellivery sandbox]
-  Client --> DB
-~~~
+[Quick start](README.md#run-the-pilot) · [HTTP and storage reference](docs/REFERENCE.md) · [Operations](docs/DEPLOYMENT.md) · [Design history](docs/architecture/PHASE_1_DECISIONS.md)
 
-## Storage and isolation
+**Phase 2 pilot.** The API records a customer's decision and queues any authorized action in the same database transaction. A worker checks the result independently. This separation lets the conversation survive a lost response without claiming a delivery has been rescheduled twice.
 
-Startup runs idempotent schema creation in server.mjs and tms.mjs. The cases table has a random UUID, SHA-256 tenant and AWB lookup keys with a composite uniqueness constraint, and AES-256-GCM encrypted JSON with a fresh nonce per save. The JSON holds the NDR identifier, sandbox key, minimal shipment context, chat, language, proposal, timer flags, job, timestamps and verified events. The limits table persists each tenant's next permitted call. No raw feed phone, item list or original street address is retained. New addresses and customer replies remain visible in authorized chat. No transcript logging. Use encrypted volumes, protect backups and retire the pilot database and keys after the agreed retention period.
+## System map
 
-One process serializes turns and worker actions per UUID. SQLite uniqueness prevents duplicate imports. Start one instance only. For multiple replicas, move the queue and rate budget into transactional shared storage, add tenant-scoped database permissions and rotate credentials via a secret manager. Store messages separately and paginate the desk before operating at larger scale. The current browser polls the entire tenant.
+```mermaid
+flowchart TB
+    staff["Operations desk"] --> web
+    customer["Customer chat"] --> web
+    web["Next.js · port 3000"] -->|"Same-origin /api requests"| api["FastAPI · port 8100"]
+    api -->|"A case changes"| rules["Conversation and policy engine"]
+    rules -.->|"Optional cue classification"| model["Approved model endpoint"]
+    rules -->|"Decision"| api
+    api -->|"Case, messages, audit and operation"| db[("SQL database")]
+    api -.->|"Shared rate counters"| redis[("Redis")]
+    worker["Dispatcher"] -->|"Claim, verify and record"| db
+    worker -->|"Demo only"| sim["Simulated carrier"]
+    sim -->|"Separate commit"| db
+    api -->|"Staff event stream"| web
+```
 
-## Write lifecycle
+The pilot has **no active connection to a carrier**. Its [transport primitives](apps/api/rescue/transport.py) and [evaluation endpoints](apps/api/rescue/integration.py) are isolated until the provider contract is verified. Private mode cannot issue a simulated success.
 
-1. A reason-specific prompt starts the case. Local policy validates the date window in IST or checks a six-digit PIN with the sandbox. An explicit correction clears the earlier proposal. The model can only suggest intent.
-2. A positive reply persists an action and random idempotency key before the first write. STOP persists suppression and the opt-out job together, including during human takeover.
-3. Check current shipment state. If the target already matches, reconcile directly. Otherwise POST with the same durable key across attempts, then GET again. Compare the slot and date, address fields, payment-link event, opt-out flag or RTO status. Save event names and times without free-form TMS details.
-4. A failed verification returns an error, never a simulated success. The worker rechecks pending jobs after restart. A definitive rejected operation goes to the desk when read-back confirms no change. Check the upstream status before resuming. A STOP supersedes any outstanding proposal. Already committed courier actions cannot be undone by STOP.
-5. The client spaces requests by at least 2.05 seconds per key and honors numeric Retry-After with bounded exponential retries on transient errors. The feed follows next_page and pauses between pages. Polls recur five minutes after completion. Open-feed changes during pagination are picked up on later scans. The 30-minute outreach goal needs operational monitoring.
+| Concern | Local demo | Private Compose deployment |
+| --- | --- | --- |
+| Startup | [Demo script](scripts/demo.sh) runs Alembic before serving requests | [Compose](compose.yaml) starts PostgreSQL and Redis, migrates, then starts API, web and worker |
+| Data | SQLite in WAL mode, seeded once per scope | PostgreSQL 17, one database per environment and tenant |
+| Dispatch | Embedded worker in the API process | Separate process using the same API image and database |
+| Rate limits | In-process counters | Redis 7.4 counters shared across API replicas |
+| Access | Selectable demo roles and synthetic customer links | Password sessions, one-use invitations and a required HTTPS origin for browser writes |
+| Confirmation | Durable synthetic ledger | Missing integration leads to a failed operation and review for an unsuppressed case |
 
-## Trade-offs
+## Follow a reschedule
 
-Local inference minimizes exposure and cost. Short messages, code-switching, unusual addresses and ambiguous negation remain difficult. The UI uses textContent and a restrictive content policy. Operator keyword filtering is a guardrail, not comprehensive moderation. Customer links are bearer capabilities without expiration. Require stronger identity, expiry, opt-out synchronization across unrelated shipments, monitoring, retention automation and load testing before any real deployment involving customer data.
+A customer who missed a delivery asks for tomorrow afternoon. The engine resolves relative dates in India Standard Time. A choice creates a time-limited proposal. The customer's explicit confirmation is a second turn.
 
-## Release 2 additions
+```mermaid
+sequenceDiagram
+    autonumber
+    actor C as Customer
+    participant A as API
+    participant E as Engine
+    participant D as Database
+    participant W as Worker
+    C->>A: Send preferred date and slot
+    A->>E: Evaluate current choices and policy
+    E-->>A: Return proposal
+    A->>D: Persist proposal and transcript
+    A-->>C: Show date and time for review
+    C->>A: Confirm with case version and message ID
+    A->>E: Recheck consent, expiry and availability
+    alt Proposal still valid
+        A->>D: Commit turn, pending case, audit and operation
+        A-->>C: Request pending
+        W->>D: Claim operation and check current authority
+        W->>D: Commit demo effect separately
+        W->>D: Read back effect by operation ID
+        alt Matching effect and eligible case
+            W->>D: Record confirmation, outcome and receipt
+        else Uncertain effect
+            W->>D: Record uncertainty and request review
+        end
+    else Stale proposal or changed availability
+        A->>D: Record review decision without dispatch
+    end
+    C->>A: Refresh conversation
+    A-->>C: Return committed messages and status
+```
 
-Local policy handles opt-out, confirmation, abuse and protected commercial terms before provider inference. For eligible sandbox turns, pre-defined categorical indicators go to Gemini when both server settings are present. Only a single permitted intent supported by the input flags is accepted. No response text from the provider is shown to the customer. Invalid, incomplete or unsupported output produces a visible fallback status. Session counters are in memory. Conversation events are persistent.
+This sequence shows the **demo** path. A concurrent edit can also cause a `409` before the engine runs. The client must refresh the case and let the customer review the latest proposal. A receipt for an address change or payment-mode change does not authorize a second action.
 
-A separate history array preserves desk transitions, proposals, confirmations and inference events when the latest TMS timeline is refreshed. The browser merges history, customer chat and TMS timestamps. A request to change a verified outcome opens a review on the original case. A duplicate affirmative turn receives no new response. Distinct turns with identical wording cannot always be disambiguated without channel message IDs.
+## Who makes each decision
 
-Production requires an explicit database path and TMS key. Store the same encryption secret across restarts. Schema creation is idempotent and release 2 reads records without a history field. New brand policy settings apply to new records. The startup check cannot establish how long the host will retain a volume.
+| Responsibility | Owner | Boundary |
+| --- | --- | --- |
+| Normalize a failure | [Intake](apps/api/rescue/intake.py) | An admin submits a trusted internal event. A repeated source ID with a conflicting AWB or reason returns 409. A second source for an existing AWB needs manual reconciliation. |
+| Interpret a message | [Engine](apps/api/rescue/engine.py) | Locale, current stage, explicit choices and deterministic rules guide the next question. Optional inference receives predefined cues and a language code. A timeout or invalid hint falls back to rules. |
+| Accept a command | [Workflow](apps/api/rescue/workflow.py) | Enforce ownership, suppression, versions and message identity inside a write transaction. Preserve the original message ID on retries. |
+| Execute and verify | [Worker](apps/api/rescue/worker.py) | Recheck policy and case authority before dispatch. A matching ledger record is required for confirmation. |
+| Show evidence | [Read models](apps/api/rescue/views.py) | Staff can inspect the timeline and operations. A customer sees a masked AWB, transcript, current choices and any active proposal. |
 
-## 4821 update
+## Case lifecycle
 
-Separate the proposal version and source message ID, confirmed job with immutable payload and idempotency key, action evidence and final delivery status. One encrypted case document holds the first three. No authoritative delivered outcome feed exists in the supplied API. All final delivery rates remain unavailable. New records index a tenant hash and NDR identifier hash. Start with a new database. Do not reuse the v2 AWB-indexed database.
+The case state controls who can speak. The operation status tracks the worker's progress. The two can differ, especially if the customer opts out during dispatch.
 
-SQLite control stores poll progress, pilot threshold and suppression. Leases coordinate conversation handlers on one local disk with expiry and heartbeat. Keep a single production instance. The limits table uses conditional acquisition with a 2.05 second minimum gap. Feed pages yield to customer traffic. A dedicated synthetic courier table commits before the lost-response fault. Only the simulated adapter uses it. The worker shares the HTTP process and reports a heartbeat at /health. Denials or mismatches open a desk review. Never manually retry with another key. The same-case opt-out wins over desk takeover.
+```mermaid
+stateDiagram-v2
+    [*] --> WAITING_FOR_CUSTOMER: Greeting
+    [*] --> HUMAN_REVIEW: Policy requires review
+    WAITING_FOR_CUSTOMER --> REMINDER_SENT: Eligible after one hour
+    REMINDER_SENT --> WAITING_FOR_CUSTOMER: Another question
+    WAITING_FOR_CUSTOMER --> HUMAN_REVIEW: Ambiguity or takeover
+    REMINDER_SENT --> HUMAN_REVIEW: Escalation
+    HUMAN_REVIEW --> WAITING_FOR_CUSTOMER: Owner resumes an eligible case
+    WAITING_FOR_CUSTOMER --> ACTION_PENDING: Valid confirmation
+    REMINDER_SENT --> ACTION_PENDING: Valid confirmation
+    ACTION_PENDING --> RESOLVED: Confirmed receipt
+    ACTION_PENDING --> HUMAN_REVIEW: Rejected or uncertain
+    WAITING_FOR_CUSTOMER --> OPTED_OUT: STOP
+    REMINDER_SENT --> OPTED_OUT: STOP
+    HUMAN_REVIEW --> OPTED_OUT: STOP
+    ACTION_PENDING --> OPTED_OUT: STOP
+    RESOLVED --> OPTED_OUT: STOP
+    OPTED_OUT --> [*]
+```
 
-Remaining gaps include database migration of old episodes, multi-host coordination, independently verified final status, full cohort matching, production access controls and formal incident automation. The app polls full desk snapshots with revision-aware rendering. It does not offer an incremental event stream. The model uses the REST endpoint and allowlisted feature labels. Only its constrained intent can influence routing. Language and slot/address validation remain local.
+- **Human review** can be unassigned or owned. Takeover pauses automation and cancels the reminder. Only the assigned operator may reply or resume. A pending or uncertain operation blocks resume.
+- **STOP** takes precedence over ordinary version and state checks. It suppresses contact locally, cancels the reminder, clears ownership and queues synchronization. A late receipt cannot restart contact. Suppression currently applies to one case. Historical `CLOSED` cases also reject ordinary replies.
+- **Reminder** eligibility is checked again at dispatch. At most one reminder is posted when the policy permits it and the conversation remains eligible.
 
-## Desk sessions in v4
+## Storage and concurrency
 
-GET /session reports authentication and workspace mode. POST /session validates the single desk credential, limits bad attempts per peer IP, and issues a random cookie. It is HttpOnly, SameSite Strict, Secure in production and valid for 12 hours. The desk_sessions table stores a digest bound to tenant, password and data secret plus absolute expiry. POST /session/logout deletes that row. Operations endpoints return JSON 401 without a browser challenge. Login and mutations require JSON and reject cross-origin browser requests. The form confirms that the browser retained the cookie before loading the desk. Polling stops on 401. The customer and evaluator routes have no dependency on operator sign-in.
+```mermaid
+erDiagram
+    TENANTS ||--o{ USERS : scopes
+    TENANTS ||--o{ BRANDS : configures
+    TENANTS ||--o{ CASES : contains
+    USERS ||--o{ SESSIONS : opens
+    USERS o|--o{ CASES : owns
+    CASES ||--o{ MESSAGES : orders
+    CASES ||--o{ INVITATIONS : authorizes
+    CASES ||--o| REMINDERS : schedules
+    CASES ||--o{ OPERATIONS : requests
+    CASES o|--o{ AUDIT : contextualizes
+    OPERATIONS ||..o| DEMO_EFFECTS : correlates
+```
 
-One shared desk account suits a private pilot only. For a public pilot use synthetic data and dedicated test access. Protect the proxy, preserve the original Host, configure edge throttling and keep evaluation disabled outside the agreed window. A proxy can make multiple users share a login rate limit. Introduce per-user identities and an access audit before real customer use.
+The diagram omits repeated tenant links. The dotted relation is a lookup by operation ID. The demo ledger has its own commit and a unique operation ID. Brand policy is looked up by tenant and name. See the [generated table inventory](docs/REFERENCE.md#database) for physical columns, foreign keys and uniqueness constraints.
 
-The classifier uses an abort timeout of 12.5 seconds per request and one retry with jitter for HTTP 503. This retry covers classification alone and never submits another courier write. A failure still reports local fallback.
+**One case represents one shipment failure and one conversation.** The case ID doubles as the conversation ID. SQLAlchemy scopes business queries to the configured tenant. PostgreSQL locks the tenant row for a write transaction. SQLite uses `BEGIN IMMEDIATE`. This simplifies concurrent claims but limits write throughput. Model inference runs outside that lock and a version change invalidates its hint.
+
+| Failure | What prevents an incorrect result |
+| --- | --- |
+| Double-submitted turn | The key combines case, sender and client message ID. An identical retry returns the existing result. Changing the text under that ID returns 409. |
+| Two operators claim a case | A stale version or an existing owner blocks the losing claim. |
+| Brand policy changes after confirmation | The worker checks the saved policy revision before dispatch and cancels an unauthorized queued operation. |
+| Worker stops after dispatch | A 45-second lease expires. The next worker reconciles the earlier dispatch. The original lease can no longer finalize that operation. |
+| Effect cannot be verified | A missing or contradictory demo result becomes `UNCERTAIN`. The system does not issue a receipt or automatically resend it. |
+
+## Live views and reporting
+
+The [workspace](apps/web/components/Workspace.tsx) subscribes to `GET /api/v1/events`. The event ID carries the tenant audit sequence. A change triggers authenticated refetches instead of streaming customer content. The server rechecks the session during the stream and supports the last event ID on reconnection. The visible workspace also refreshes every 30 seconds. The [customer thread](apps/web/components/Chat.tsx) polls independently every four seconds.
+
+**Rescue rate** equals the number of cases with a confirmed reattempt outcome divided by all cases created in the selected brand and time window. The chart groups by intake time. A zero denominator displays N/A. The pilot does not measure final delivery or cost savings.
+
+## Production boundaries
+
+The [security guide](SECURITY.md) covers credentials, private sessions and reporting. The [release checklist](docs/DEPLOYMENT.md#external-gates) covers the live carrier contract, identity and messaging providers, privacy review, repeat failures, monitoring and load testing. The [original design decisions](docs/architecture/PHASE_1_DECISIONS.md) remain available for comparison.
