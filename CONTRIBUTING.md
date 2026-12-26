@@ -2,7 +2,7 @@
 
 [Project home](README.md) · [Architecture](ARCHITECTURE.md) · [Documentation index](docs/README.md)
 
-Start a branch from `phase-2-pilot` and target it when opening a pull request. The repository's `main` branch carries a separate v4 application. Follow the [quick start](README.md#run-the-pilot) to install both workspaces. Use synthetic data in all tests, screenshots and issue reports.
+Branch from `main` and target it when opening a pull request. Pushes to `main` trigger the connected Vercel project. Follow the [quick start](README.md#run-the-pilot) to install both workspaces. Use synthetic data in all tests, screenshots and issue reports.
 
 ## Choose the scope of a change
 
@@ -24,7 +24,7 @@ pnpm typecheck
 apps/api/.venv/bin/python scripts/docs.py --check
 ```
 
-Stop any local Next server using the same checkout before the production build. The verification script builds with a test API on port 8111, serves the web UI on 3111, migrates a temporary SQLite database and runs browser journeys. Rebuild with `pnpm build` before using the resulting production server with a different API origin.
+Stop any local Next server using the same checkout before the production build. The verification script builds with a test API on port 8111, serves the web UI on 3111, migrates disposable SQLite databases and runs browser journeys. The Chromium run checks the deployment probes and signs in with a temporary password before switching to demo mode. Credentials and one-use links stay out of test traces. Rebuild with `pnpm build` before using the resulting production server with a different API origin.
 
 ```bash
 # Linux with Chromium at /usr/bin/chromium

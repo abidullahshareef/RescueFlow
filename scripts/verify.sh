@@ -21,8 +21,17 @@ trap 'exit 130' INT TERM
  .venv/bin/ruff check rescue tests
  .venv/bin/pytest -q
 )
+node --test apps/web/tests/deployment.mjs
 pnpm typecheck
 pnpm build
+(
+ cd apps/web
+ exec node_modules/.bin/next start -H 127.0.0.1 -p 3111
+) &
+web_pid=$!
+if [[ "${BROWSER:-chromium}" == chromium ]]; then
+  bash scripts/check-private.sh
+fi
 (
  cd apps/api
  export RESCUE_DEMO=true RESCUE_WORKER=embedded DATABASE_URL="sqlite:///$tmpdir/qa.db"
@@ -33,11 +42,6 @@ pnpm build
  exec .venv/bin/uvicorn rescue.main:app --port 8111 --no-access-log
 ) &
 api_pid=$!
-(
- cd apps/web
- exec node_modules/.bin/next start -H 127.0.0.1 -p 3111
-) &
-web_pid=$!
 for _ in {1..90}; do
   kill -0 "$api_pid" "$web_pid" || exit 1
   if curl -fs --max-time 2 "$API_ORIGIN/health/ready" | grep -q '"demo":true' && curl -fs --max-time 2 "$BASE_URL/api/v1/config" | grep -q '"demo":true'; then

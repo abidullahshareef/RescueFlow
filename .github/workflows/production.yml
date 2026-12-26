@@ -1,0 +1,37 @@
+name: Verify production release
+on:
+  status:
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  production:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.context == 'Vercel' && github.event.state == 'success' &&
+      contains(github.event.branches.*.name, 'main'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Check production revision, API access and login origin
+        env:
+          DEPLOYED_SHA: ${{ github.event.sha }}
+        run: |
+          revision=$(git rev-parse HEAD)
+          if [[ -n "$DEPLOYED_SHA" && "$DEPLOYED_SHA" != "$revision" ]]; then
+            echo "A newer commit is already on main. Skipping the superseded release."
+            exit 0
+          fi
+          for attempt in 1 2 3; do
+            if node apps/web/check-deployment.mjs "$revision"; then exit 0; fi
+            if [[ $attempt -lt 3 ]]; then sleep 15; fi
+          done
+          exit 1

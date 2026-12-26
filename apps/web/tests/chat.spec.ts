@@ -42,6 +42,14 @@ test("customer chooses time, reviews it, and sees a single verified demo effect"
 }) => {
   const errors = traceErrors(page);
   const { conversation_id: id } = await fixture(page, "Customer unreachable");
+  const metrics = async () => {
+    const res = await page.request.get(
+      "/api/v1/overview?hours=720&brand=Terrain",
+    );
+    expect(res.ok()).toBeTruthy();
+    return res.json();
+  };
+  const before = await metrics();
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/customer/" + id);
   await page.getByRole("button", { name: "Reschedule" }).click();
@@ -68,6 +76,28 @@ test("customer chooses time, reviews it, and sees a single verified demo effect"
     kind: "reattempt",
     status: "CONFIRMED",
   });
+  const after = await metrics();
+  expect(after.rescued).toBe(before.rescued + 1);
+  expect(after.resolved).toBe(before.resolved + 1);
+  expect(after.total).toBe(before.total);
+  await page.goto("/dashboard");
+  await expect(
+    page
+      .getByRole("combobox", { name: "Brand" })
+      .locator('option[value="Terrain"]'),
+  ).toHaveCount(1);
+  await page.getByRole("combobox", { name: "Brand" }).selectOption("Terrain");
+  await page.getByRole("combobox", { name: "Period" }).selectOption("720");
+  await expect(page.locator(".metric strong")).toHaveText(
+    `${after.rescued} of ${after.total} eligible cases`,
+  );
+  const rate = ((100 * after.rescued) / after.total).toFixed(1);
+  await expect(
+    page.getByRole("img", { name: `Rescue rate ${rate}%`, exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".stat-row dd").nth(1)).toHaveText(
+    String(after.resolved),
+  );
   expect(errors).toEqual([]);
 });
 

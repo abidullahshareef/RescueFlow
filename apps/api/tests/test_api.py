@@ -94,6 +94,24 @@ def test_admission_and_duplicate_turn(client):
     assert client.get("overview").json()["contacted"] == 1
 
 
+def test_recovery_metrics(client):
+    path = "overview?hours=24&brand=Orbit"
+    assert client.get(path).json()["total"] == 0
+    schedule(client)
+    pending = client.get(path).json()
+    assert pending["total"] == pending["contacted"] == 1
+    assert pending["resolved"] == pending["rescued"] == 0
+    assert pending["average_minutes"] is None
+    assert worker.tick()
+    assert not worker.tick()
+    final = client.get(path).json()
+    assert final["total"] == final["resolved"] == final["rescued"] == 1
+    assert final["failed"] == 0 and final["average_minutes"] >= 0
+    assert sum(b["rescued"] for b in final["buckets"]) == 1
+    assert final["brands"] == [{"name": "Orbit", "total": 1, "rescued": 1}]
+    assert client.get("overview?brand=Other").json()["total"] == 0
+
+
 def test_lost_acknowledgement(client):
     d = schedule(client)
     op_id, lease, _ = worker.claim()

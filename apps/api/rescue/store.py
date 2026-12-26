@@ -16,6 +16,9 @@ from sqlalchemy import JSON, ForeignKey, Index, UniqueConstraint, create_engine,
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
 URL = os.getenv("DATABASE_URL", "sqlite:///rescue.db")
+# Managed PostgreSQL services commonly supply a URL without a driver.
+if URL.startswith(("postgres://", "postgresql://")):
+    URL = "postgresql+psycopg://" + URL.split("://", 1)[1]
 DEMO = os.getenv("RESCUE_DEMO", "false").lower() == "true"
 SCOPE = ("demo:" if DEMO else "live:") + os.getenv("RESCUE_TENANT", "default")
 SQLITE = URL.startswith("sqlite:")

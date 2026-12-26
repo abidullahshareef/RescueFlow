@@ -2,6 +2,8 @@
 
 **Status — contract review blocked.** The [sandbox documentation](https://d2fx6o52qv8n2b.cloudfront.net/) and pilot archive were inaccessible from the initial workspace (proxy CONNECT 403). The route inventory, pagination, support for idempotency keys and 30 requests per minute per key come from the supplied blueprint. No tenant or key has been created here. The following defines client behavior. No request bodies, authentication headers or response properties have been inferred.
 
+The earlier [v4 transport](https://github.com/abidullahshareef/RescueFlow/blob/64921d8/tms.mjs) and its [sandbox test record](https://github.com/abidullahshareef/RescueFlow/blob/64921d8/docs/verification.md) provide historical examples for the adapter. They used a separate Node.js backend. Recheck the current provider schema, credentials and readback on the Python implementation before enabling dispatch.
+
 ## Phase 2 progress
 
 [Transport code](../../apps/api/rescue/transport.py) supports the fixed origin, explicit timeouts, nonredirecting HTTP calls, bounded response sizes, a per-credential Redis budget, Retry-After, read retries and reconciliation before any replay. The [synthetic HTTP tests](../../apps/api/tests/test_transport.py) inject an artificial contract. This transport remains disconnected from the worker while the authentication and evidence mapping are unknown. The [worker](../../apps/api/rescue/worker.py) can verify a synthetic ledger in demo mode. Private operations report an unavailable integration and enter review. Evaluation routes remain separately gated.

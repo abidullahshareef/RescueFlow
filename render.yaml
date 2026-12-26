@@ -1,0 +1,32 @@
+# Optional private pilot on Render. Review paid plans before provisioning.
+databases:
+  - name: rescueflow-db
+    plan: basic-256mb
+    postgresMajorVersion: "17"
+    ipAllowList: []
+services:
+  - type: web
+    name: rescueflow-api
+    runtime: docker
+    plan: starter
+    branch: main
+    autoDeployTrigger: checksPass
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    preDeployCommand: alembic upgrade head
+    healthCheckPath: /health/ready
+    envVars:
+      - key: PORT
+        value: "8100"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: rescueflow-db
+          property: connectionString
+      - key: RESCUE_SECRET
+        generateValue: true
+      - key: RESCUE_ORIGIN
+        value: https://rescueflow-theta.vercel.app
+      - key: RESCUE_DEMO
+        value: "false"
+      - key: RESCUE_WORKER
+        value: embedded

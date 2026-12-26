@@ -12,8 +12,8 @@
   <a href="docs/README.md">All guides</a>
 </p>
 
-[![RescueFlow checks on the Phase 2 branch](https://github.com/abidullahshareef/RescueFlow/actions/workflows/checks.yml/badge.svg?branch=phase-2-pilot)](https://github.com/abidullahshareef/RescueFlow/actions?query=branch%3Aphase-2-pilot)
-[**Phase 2 pilot**](https://github.com/abidullahshareef/RescueFlow/tree/phase-2-pilot) · [Verification record](docs/quality/COMPONENT_VERIFICATION.md) · [Deployment checklist](docs/DEPLOYMENT.md)
+[![RescueFlow checks on main](https://github.com/abidullahshareef/RescueFlow/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/abidullahshareef/RescueFlow/actions?query=branch%3Amain)
+[**Phase 2 pilot**](https://github.com/abidullahshareef/RescueFlow/tree/main) · [Verification record](docs/quality/COMPONENT_VERIFICATION.md) · [Deployment checklist](docs/DEPLOYMENT.md)
 
 A failed delivery creates a non-delivery report (NDR). RescueFlow opens a conversation, asks the customer what should happen next, and sends unclear cases to an operator. The desk counts a rescue only when a new delivery attempt is confirmed. The final delivery is a separate outcome.
 
@@ -29,10 +29,10 @@ A failed delivery creates a non-delivery report (NDR). RescueFlow opens a conver
 
 ## Run the pilot
 
-Use Node.js 24, pnpm 11.25.0, Python 3.12, uv, Bash 4.3+ and curl. The default branch contains a separate v4 application. For a fresh checkout, select the pilot explicitly.
+Use Node.js 24, pnpm 11.25.0, Python 3.12, uv, Bash 4.3+ and curl.
 
 ```bash
-git clone --branch phase-2-pilot https://github.com/abidullahshareef/RescueFlow.git
+git clone --branch main https://github.com/abidullahshareef/RescueFlow.git
 cd RescueFlow
 bash scripts/install.sh
 bash scripts/demo.sh
@@ -119,6 +119,10 @@ For an address issue, try a fictional street, demo PIN `560001` and a landmark. 
 | Change or test the application | [Contributing](CONTRIBUTING.md) · [Browser verification](docs/quality/COMPONENT_VERIFICATION.md) |
 | Plan a live pilot | [Carrier integration](docs/integrations/TMS_INTEGRATION.md) · [Release gates](docs/DEPLOYMENT.md#external-gates) |
 
+## Deploy the private pilot
+
+[Configure Vercel and FastAPI](docs/DEPLOYMENT.md#vercel-and-a-hosted-api) before sending traffic. Vercel builds the Next.js workspace in `apps/web` from `main`. It needs a separate private API with persistent storage. [Check the current deployment](https://vercel.com/mas-5067/rescueflow) and compare its revision to GitHub with `node apps/web/check-deployment.mjs "$(git rev-parse HEAD)"`. The GitHub badge above reports application tests only.
+
 ## Verify a change
 
 From a clean checkout after installation, run the production checks on an isolated database.
@@ -127,4 +131,4 @@ From a clean checkout after installation, run the production checks on an isolat
 bash scripts/verify.sh
 ```
 
-This runs Ruff, pytest, TypeScript, the production build, Alembic checks and Chromium journeys with desktop axe scans. It expects Chromium at `/usr/bin/chromium`. See [browser setup and targeted checks](CONTRIBUTING.md#run-checks) for a bundled browser, Firefox, WebKit or a separate PostgreSQL and Redis test.
+This runs Ruff, pytest, TypeScript, the production build, Alembic checks a private staff and customer exchange in two isolated Chromium sessions, and demo journeys with desktop axe scans. It expects Chromium at `/usr/bin/chromium`. See [browser setup and targeted checks](CONTRIBUTING.md#run-checks) for a bundled browser, Firefox, WebKit or a separate PostgreSQL and Redis test.
