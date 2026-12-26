@@ -1,57 +1,130 @@
-# RescueFlow · Delivery recovery
+<p align="center"><img src="apps/web/app/icon.svg" width="52" height="52" alt=""></p>
 
-RescueFlow is a working Phase 2 pilot for handling failed deliveries. A Next.js staff workspace and customer chat share one FastAPI service, database and decision engine. The local sandbox has 1,900 synthetic cases, six brands, four language options and simulated carrier effects. **Keep it isolated and use fictional data only.** Anyone with demo access can become an admin.
+<h1 align="center">RescueFlow</h1>
 
-[Verification ledger](docs/quality/COMPONENT_VERIFICATION.md) · [Running screens](docs/quality/Browser-review.pdf) · [API and roles](apps/api/README.md) · [Decision engine](apps/api/ENGINE.md) · [Deployment](docs/DEPLOYMENT.md)
+<p align="center"><strong>Recover failed deliveries with the customer in control.</strong></p>
 
-## Start a local demo
+<p align="center">
+  <a href="#run-the-pilot">Quick start</a> ·
+  <a href="#follow-a-case">Demo walkthrough</a> ·
+  <a href="ARCHITECTURE.md">Architecture</a> ·
+  <a href="docs/REFERENCE.md">API &amp; data</a> ·
+  <a href="docs/README.md">All guides</a>
+</p>
 
-Use Node 24, pnpm 11.25.0, uv, Python 3.12, Bash and curl. From the project root run
+[![RescueFlow checks on the Phase 2 branch](https://github.com/abidullahshareef/RescueFlow/actions/workflows/checks.yml/badge.svg?branch=phase-2-pilot)](https://github.com/abidullahshareef/RescueFlow/actions?query=branch%3Aphase-2-pilot)
+[**Phase 2 pilot**](https://github.com/abidullahshareef/RescueFlow/tree/phase-2-pilot) · [Verification record](docs/quality/COMPONENT_VERIFICATION.md) · [Deployment checklist](docs/DEPLOYMENT.md)
 
-```sh
+A failed delivery creates a non-delivery report (NDR). RescueFlow opens a conversation, asks the customer what should happen next, and sends unclear cases to an operator. The desk counts a rescue only when a new delivery attempt is confirmed. The final delivery is a separate outcome.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screens/desk-dark.png">
+  <img src="docs/screens/desk-light.png" alt="Recovery desk showing reattempts by intake time, cases approaching cutoff and the human review queue" width="100%">
+</picture>
+
+[Precision Light](docs/screens/desk-light.png) · [Obsidian Dark](docs/screens/desk-dark.png) · [View 60 browser captures across phone, tablet and desktop](docs/quality/Browser-review.pdf)
+
+> [!IMPORTANT]
+> This branch uses **synthetic shipments and simulated carrier actions**. The demo lets anyone with access select an admin role. Keep it private and use fictional data. Real carrier updates, customer identity verification and outbound messaging still require integration.
+
+## Run the pilot
+
+Use Node.js 24, pnpm 11.25.0, Python 3.12, uv, Bash 4.3+ and curl. The default branch contains a separate v4 application. For a fresh checkout, select the pilot explicitly.
+
+```bash
+git clone --branch phase-2-pilot https://github.com/abidullahshareef/RescueFlow.git
+cd RescueFlow
 bash scripts/install.sh
 bash scripts/demo.sh
 ```
 
-The script migrates a persistent SQLite database in `apps/api/demo.db`, starts the API and embedded worker on port 8100, then starts Next on port 3000. Use the workspace preview for port 3000 and open `/dashboard`. Keep the generated `apps/api/rescue.key` with the database. Stop both services with Ctrl+C. Older seeded cases keep their original timestamps. Use the 30-day chart or create a new case if the eight-hour window has emptied.
+Open **/dashboard** on web port **3000**. The script migrates SQLite, seeds 1,900 shipments across six brands and starts the API and embedded worker on port 8100. The demo runs without provider credentials. Press **Ctrl+C** to stop both servers.
 
-## Try a recovery
+<details>
+<summary><strong>Check readiness, change ports or recover an empty chart</strong></summary>
 
-1. In **Shipments**, choose **New case**. Use a unique fictional AWB such as RFTEST001, select Orbit, Customer unreachable and English, then create the case.
-2. In the inspector choose **Customer demo**. Select **Reschedule**, pick a date and slot, review the time in IST and confirm. The worker checks a separate simulated carrier ledger before showing a receipt. A scheduled reattempt counts as a rescue. Delivery itself remains unverified.
-3. Find the AWB with Ctrl/⌘ K. Inspect the timeline and operation in the staff workspace. Keep a second queue tab open to see changes arrive.
-4. Search for **DLV82740193** to see a Hinglish handoff. Open the conversation, take ownership, review the suggested reply and edit before sending. Use **Resume agent** to release control. A customer can stop outreach independently.
-5. Use the theme button for Precision Light or Obsidian Dark. Sign out through the account menu to change demo roles. A viewer cannot save policies or claim conversations.
+Run these from another terminal with the default ports.
 
-## Engineering checks
-
-Use a fresh checkout with the dependencies installed for `bash scripts/verify.sh`. The script runs Ruff, pytest, TypeScript, the production build, migrations, Playwright and desktop axe checks. It temporarily uses ports 8111 and 3111 and an isolated synthetic database. It rewrites the Next build for that API origin. Rebuild with `pnpm build` before using a different API port. Chromium defaults to `/usr/bin/chromium`. Set `CHROMIUM_PATH=bundled` to use Playwright's installed copy or provide a path. Set `BROWSER=webkit` or `BROWSER=firefox` after installing those engines. CI declares all three projects.
-
-For individual checks use
-
-```sh
-(cd apps/api && uv run --frozen ruff check rescue tests && uv run --frozen pytest -q)
-pnpm typecheck
-pnpm build
-bash scripts/check-compose.sh
+```bash
+curl -fsS http://127.0.0.1:8100/health/ready
+curl -fsS http://127.0.0.1:3000/api/v1/config
 ```
 
-For browser tests against an already running isolated demo, use `AXE=1 apps/web/node_modules/.bin/playwright test --config apps/web/playwright.config.ts --project=chromium` from the root. Set `CAPTURES` to an absolute directory for the PNG matrix. Tests create synthetic cases and edit policies. Never point them at shared production data.
+Both responses should include `"demo":true`. The first also includes `"status":"ready"`. If the ports are busy, use `DEMO_WEB_PORT=3200 DEMO_API_PORT=8200 bash scripts/demo.sh`.
 
-## Limits and inputs
+The script preserves `apps/api/demo.db` between runs. Keep it together with `apps/api/rescue.key`. Seeded timestamps stay fixed while the chart window moves. Select **Last 30 days** or create a fresh case to see activity.
 
-The pilot ZIP and sandbox documentation are still unavailable. The live transport needs verified authorization, wire formats and readback evidence. The evaluation endpoints are disabled by default and fail closed when enabled. Real carrier changes, outbound WhatsApp delivery, verified customer identity and pilot accuracy are outstanding. An optional server-side model can classify ambiguous input. The default local engine uses deterministic rules. See [release gates](docs/DEPLOYMENT.md) before connecting any provider.
+</details>
 
-## Approved direction and planning references
+## Follow a case
 
-[Revision 2 boards](docs/design/Design-review-v2.pdf) · [Theme motion study](docs/design/Theme-reveal.mp4) · [Component research](docs/design/COMPONENT_RESEARCH.md) · [Original decisions](ARCHITECTURE.md)
+| Step | What to do | What to look for |
+| --- | --- | --- |
+| 1 · Intake | Open **Shipments → New case**. Enter a unique fictional air waybill (AWB) such as `RFTEST001`. Choose Orbit, Customer unreachable and English. | The shipment inspector opens with a timeline. |
+| 2 · Customer | Open **Customer demo → Reschedule**. Pick a date and time in IST. | The customer can review the proposed slot before anything is queued. |
+| 3 · Confirm | Confirm once. Use a second staff tab to search for the AWB with **Ctrl/⌘ K**. | The worker checks the simulated carrier record before issuing a receipt. The queue updates automatically. |
+| 4 · Handoff | Search for `DLV82740193`. Open the conversation and choose **Take over case**. | Automation pauses. Edit the Hinglish suggestion before sending. **Resume agent** releases ownership when safe. |
 
-The following Phase 1 plans describe the intended production system. The implementation and verification ledger above record current coverage.
+<details>
+<summary><strong>See the customer and operator views</strong></summary>
 
+<table>
+<tr><th width="27%">Customer chat</th><th>Operator handoff</th></tr>
+<tr>
+<td valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screens/customer-dark.png">
+  <img src="docs/screens/customer-light.png" width="100%" alt="Customer choosing a recovery option on a phone">
+</picture>
+</td>
+<td valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screens/handoff-dark.png">
+  <img src="docs/screens/handoff-light.png" width="100%" alt="Operator reviewing the customer transcript, evidence and an unsent suggested reply">
+</picture>
+</td>
+</tr>
+</table>
 
-1. [Discovery and outstanding evidence](docs/discovery.md) → [Product requirements, metrics and risk register](docs/product/PRD.md) → [User journeys](docs/product/USER_JOURNEYS.md).
-2. [Design system](docs/design/DESIGN_SYSTEM.md) → [Interaction details and reduced motion](docs/design/INTERACTION_SPEC.md) → [Nine-screen frontend](docs/architecture/FRONTEND_SPEC.md).
-3. [System architecture](docs/architecture/SYSTEM_ARCHITECTURE.md) → [Backend](docs/architecture/BACKEND_SPEC.md) → [Database](docs/architecture/DATABASE_SCHEMA.md) → [HTTP and evaluation contracts](docs/architecture/API_CONTRACTS.md).
-4. [Agent decision rules](docs/ai/AGENT_SPEC.md) → [Conversation paths](docs/ai/CONVERSATION_FLOWS.md) → [Transport integration](docs/integrations/TMS_INTEGRATION.md) → [Security](docs/security/SECURITY.md).
-5. [Evaluation](docs/testing/EVALUATION.md) → [Test strategy](docs/testing/TEST_STRATEGY.md) → [Build and deployment plan](docs/IMPLEMENTATION_PLAN.md).
+The customer can use English, Hindi, Hinglish or Tamil. Try **कल सुबह**, **Kal subah** or **நாளை காலை** in a new unreachable-customer case. Sending **STOP** suppresses further automation for that case. Use a fresh case for another scenario.
 
+</details>
+
+<details>
+<summary><strong>Explore permissions and more recovery scenarios</strong></summary>
+
+Sign out in the account menu and choose a demo role.
+
+| Role | Capabilities |
+| --- | --- |
+| Viewer | Inspect shipments, conversations, audit records, policies and analytics. |
+| Operator | Also claim cases, reply as the assigned owner and return eligible cases to automation. |
+| Admin | Also create cases and change versioned brand policies. |
+
+For an address issue, try a fictional street, demo PIN `560001` and a landmark. For an order the customer does not recognize, check for human escalation. A change from cash on delivery to prepaid only changes the requested payment mode. See the [conversation guide](apps/api/ENGINE.md) for consent and return rules.
+
+</details>
+
+## Inside the pilot
+
+<!-- project:begin -->
+**Next.js 16.5.3** · React 19.3.1 · FastAPI 0.168.4 · [11 SQL tables](docs/REFERENCE.md#database) · Alembic `002`
+<!-- project:end -->
+
+| Area | Start here |
+| --- | --- |
+| Understand a decision | [Architecture and diagrams](ARCHITECTURE.md) · [Language and policy engine](apps/api/ENGINE.md) |
+| Build a client | [Routes, inputs and database keys](docs/REFERENCE.md) · [TypeScript contracts](packages/contracts/index.ts) |
+| Operate a private instance | [API configuration](apps/api/README.md) · [Deployment and rollback](docs/DEPLOYMENT.md) · [Security](SECURITY.md) |
+| Change or test the application | [Contributing](CONTRIBUTING.md) · [Browser verification](docs/quality/COMPONENT_VERIFICATION.md) |
+| Plan a live pilot | [Carrier integration](docs/integrations/TMS_INTEGRATION.md) · [Release gates](docs/DEPLOYMENT.md#external-gates) |
+
+## Verify a change
+
+From a clean checkout after installation, run the production checks on an isolated database.
+
+```bash
+bash scripts/verify.sh
+```
+
+This runs Ruff, pytest, TypeScript, the production build, Alembic checks and Chromium journeys with desktop axe scans. It expects Chromium at `/usr/bin/chromium`. See [browser setup and targeted checks](CONTRIBUTING.md#run-checks) for a bundled browser, Firefox, WebKit or a separate PostgreSQL and Redis test.
