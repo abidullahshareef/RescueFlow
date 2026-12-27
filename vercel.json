@@ -6,9 +6,22 @@
       "framework": "nextjs",
       "installCommand": "npx --yes pnpm@11.25.0 install --frozen-lockfile",
       "buildCommand": "node build-vercel.mjs"
+    },
+    "pilot": {
+      "root": "apps/api",
+      "framework": "fastapi",
+      "entrypoint": "vercel_demo.py",
+      "runtime": "python3.12"
     }
   },
   "rewrites": [
+    {
+      "source": "/pilot/(.*)",
+      "destination": {
+        "type": "service",
+        "service": "pilot"
+      }
+    },
     {
       "source": "/(.*)",
       "destination": {

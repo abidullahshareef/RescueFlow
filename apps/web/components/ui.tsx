@@ -21,6 +21,8 @@ import {
 import { Dialog as Modal } from "radix-ui";
 import type { User } from "./types";
 
+export const apiRoot =
+  process.env.NEXT_PUBLIC_RF_BUNDLED === "1" ? "/pilot/api/v1" : "/api/v1";
 export const AppContext = createContext<{
   user: User | null;
   toast: (msg: string, bad?: boolean) => void;
@@ -36,7 +38,7 @@ export function useApp() {
 async function readSession() {
   for (let i = 0; ; i++) {
     try {
-      const response = await fetch("/api/v1/config", {
+      const response = await fetch(apiRoot + "/config", {
         credentials: "same-origin",
         cache: "no-store",
         signal: AbortSignal.timeout(30000),
@@ -89,7 +91,7 @@ export async function api<T>(
   const res =
     path === "/config" && !method && body === undefined && !signal
       ? await readSession()
-      : await fetch("/api/v1" + path, {
+      : await fetch(apiRoot + path, {
           method: method ?? (body !== undefined ? "POST" : "GET"),
           cache: "no-store",
           credentials: "same-origin",

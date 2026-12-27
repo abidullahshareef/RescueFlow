@@ -1,5 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { apiRoot } from "./ui";
+import LiveFeed from "./LiveFeed";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Command } from "cmdk";
@@ -451,7 +453,7 @@ export default function Workspace() {
         stream?.close();
         stream = undefined;
       } else if (!stream) {
-        stream = new EventSource("/api/v1/events");
+        stream = new EventSource(apiRoot + "/events");
         stream.onmessage = invalidate;
       }
     };
@@ -491,7 +493,10 @@ export default function Workspace() {
             id={decodeURIComponent(path.slice("/customer/".length))}
           />
         ) : error ? (
-          <Failure message={error} retry={() => location.reload()} />
+          <main className="page">
+            {process.env.NEXT_PUBLIC_RF_SANDBOX === "1" && <LiveFeed />}
+            <Failure message={error} retry={() => location.reload()} />
+          </main>
         ) : !session ? (
           <main className="page">
             <Connecting />

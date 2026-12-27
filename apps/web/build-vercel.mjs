@@ -17,7 +17,7 @@ if (pilot && process.env.API_ORIGIN) {
   }
 }
 if (pilot && !process.env.API_ORIGIN) {
-  process.env.RF_FEED_ONLY = "1";
+  process.env.NEXT_PUBLIC_RF_BUNDLED = "1";
   demo = true;
 }
 if (!demo)

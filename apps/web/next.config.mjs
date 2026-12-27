@@ -1,8 +1,8 @@
 const hosted =
   process.env.VERCEL === "1" && process.env.VERCEL_ENV !== "development";
-const feedOnly = process.env.RF_FEED_ONLY === "1";
+const bundled = process.env.NEXT_PUBLIC_RF_BUNDLED === "1";
 const url = URL.parse(
-  feedOnly
+  bundled
     ? "https://unused.invalid"
     : process.env.API_ORIGIN || (hosted ? "" : "http://127.0.0.1:8100"),
 );
@@ -28,11 +28,7 @@ export default {
   poweredByHeader: false,
   experimental: { cpus: 2 },
   async rewrites() {
-    if (feedOnly)
-      return ["/", "/dashboard"].map((source) => ({
-        source,
-        destination: "/live",
-      }));
+    if (bundled) return [];
     return [{ source: "/api/:path*", destination: backend + "/api/:path*" }];
   },
   async headers() {
