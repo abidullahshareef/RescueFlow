@@ -285,7 +285,8 @@ export function Mark() {
       viewBox="0 0 32 28"
       fill="currentColor"
     >
-      <path d="M0 1h9l8 13-8 13H0l8-13zm13 0h9l8 13-8 13h-9l8-13z" />
+      <path d="M0 1h9l8 13-8 13H0l8-13z" />
+      <path d="M13 1h9l8 13-8 13h-9l8-13z" />
     </svg>
   );
 }

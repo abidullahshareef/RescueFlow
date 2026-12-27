@@ -1,0 +1,541 @@
+"use client";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { motion, useReducedMotion, MotionConfig } from "motion/react";
+import NumberFlow from "@number-flow/react";
+import {
+  Check,
+  Copy,
+  Lock,
+  ShieldCheck,
+  Truck,
+  MessagesSquare,
+  ArrowRight,
+  Radio,
+  Clock3,
+} from "lucide-react";
+import Link from "next/link";
+export function Roll({ value }: { value: number }) {
+  return (
+    <>
+      <span className="rf-readable">{value}</span>
+      <NumberFlow
+        aria-hidden
+        value={value}
+        locales="en-IN"
+        format={{ maximumFractionDigits: 2 }}
+      />
+    </>
+  );
+}
+export function Pill({ id }: { id: string }) {
+  const reduced = useReducedMotion();
+  return (
+    <motion.i
+      aria-hidden
+      className="pill-glide"
+      layoutId={id}
+      transition={
+        reduced
+          ? { duration: 0 }
+          : { type: "spring", stiffness: 400, damping: 30 }
+      }
+    />
+  );
+}
+export function CopyId({ value }: { value: string }) {
+  const [ok, set] = useState(false);
+  useEffect(() => {
+    if (!ok) return;
+    const timer = setTimeout(() => set(false), 1800);
+    return () => clearTimeout(timer);
+  }, [ok]);
+  return (
+    <button
+      className="copy-id"
+      aria-label={"Copy " + value}
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(value);
+          set(true);
+        } catch {
+          window.prompt("Copy this value", value);
+        }
+      }}
+    >
+      {ok ? <Check /> : <Copy />}
+    </button>
+  );
+}
+export function Surface({ children }: { children: ReactNode }) {
+  useEffect(() => {
+    const root = document.documentElement;
+    function scroll() {
+      root.classList.toggle("scrolled", scrollY > 32);
+    }
+    scroll();
+    window.addEventListener("scroll", scroll, { passive: true });
+    const media = matchMedia(
+      "(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)",
+    );
+    function move(e: PointerEvent) {
+      if (!media.matches) return;
+      const n = (e.target as HTMLElement).closest<HTMLElement>(
+        ".magnet,.spot,.states a,.stat-row>div",
+      );
+      if (!n) return;
+      const b = n.getBoundingClientRect();
+      const x = e.clientX - b.left,
+        y = e.clientY - b.top;
+      n.style.setProperty("--x", x + "px");
+      n.style.setProperty("--y", y + "px");
+      if (n.matches(".magnet")) {
+        n.style.setProperty("--mx", (x / b.width - 0.5) * 16 + "px");
+        n.style.setProperty("--my", (y / b.height - 0.5) * 12 + "px");
+      }
+    }
+    function leave(e: PointerEvent) {
+      const n = (e.target as HTMLElement).closest<HTMLElement>(".magnet");
+      if (n && !n.contains(e.relatedTarget as Node)) {
+        n.style.removeProperty("--mx");
+        n.style.removeProperty("--my");
+      }
+    }
+    document.addEventListener("pointermove", move);
+    document.addEventListener("pointerout", leave);
+    return () => {
+      window.removeEventListener("scroll", scroll);
+      document.removeEventListener("pointermove", move);
+      document.removeEventListener("pointerout", leave);
+    };
+  }, []);
+  return <MotionConfig reducedMotion="user">{children}</MotionConfig>;
+}
+export function Courier({ step }: { step: number }) {
+  const marker = useRef<SVGGElement>(null),
+    pos = useRef(0);
+  useEffect(() => {
+    const path = document.querySelector<SVGPathElement>("#drive");
+    if (!path) return;
+    const length = path.getTotalLength(),
+      to = [
+        0,
+        path
+          .ownerSVGElement!.querySelector<SVGPathElement>("#leg")!
+          .getTotalLength(),
+        length,
+      ][step],
+      from = pos.current,
+      start = performance.now(),
+      skip = matchMedia("(prefers-reduced-motion:reduce)").matches;
+    let frame = 0;
+    function draw(t: number) {
+      const p = skip ? 1 : Math.min(1, (t - start) / 900);
+      pos.current = from + (to - from) * (1 - Math.pow(1 - p, 3));
+      const point = path!.getPointAtLength(pos.current);
+      path!.style.strokeDashoffset = String(1 - pos.current / length);
+      marker.current?.setAttribute(
+        "transform",
+        "translate(" + point.x + " " + point.y + ")",
+      );
+      if (p < 1) frame = requestAnimationFrame(draw);
+    }
+    frame = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(frame);
+  }, [step]);
+  return (
+    <>
+      <path
+        id="leg"
+        fill="none"
+        d="M58 206 L146 181 Q157 178 154 165 L140 115 Q136 102 150 98 L254 68"
+      />
+      <g ref={marker} transform="translate(58 206)">
+        <circle
+          className="radar"
+          r="22"
+          fill="none"
+          stroke="#c5fa72"
+          strokeWidth="2"
+        />
+        <circle r="21" fill="#c5fa72" stroke="#102c24" strokeWidth="4" />
+        <path
+          d="M-9 -5L0 -10L9 -5V6L0 11L-9 6ZM-9 -5L0 0L9 -5M0 0V11"
+          fill="none"
+          stroke="#142f26"
+          strokeWidth="2"
+        />
+      </g>
+    </>
+  );
+}
+const scripts = [
+  [
+    "English",
+    "We missed you. What would you like to do?",
+    "Tomorrow morning",
+    "Update address",
+    "Your morning request is ready for review.",
+    "Please enter your new address.",
+    "Messages stopped.",
+  ],
+  [
+    "हिंदी",
+    "डिलीवरी नहीं हो पाई। अब क्या करना चाहेंगे?",
+    "कल सुबह",
+    "पता बदलें",
+    "कल सुबह का अनुरोध तैयार है।",
+    "नया पता दर्ज करें।",
+    "संदेश बंद कर दिए गए हैं।",
+  ],
+  [
+    "Hinglish",
+    "Delivery miss ho gayi. Ab kya karein?",
+    "Kal subah",
+    "Pata badlein",
+    "Kal subah ki request ready hai.",
+    "Naya address bhejein.",
+    "Messages band kar diye.",
+  ],
+  [
+    "தமிழ்",
+    "விநியோகம் முடியவில்லை. அடுத்து என்ன செய்யலாம்?",
+    "நாளை காலை",
+    "முகவரி மாற்றம்",
+    "காலை கோரிக்கை தயார்.",
+    "புதிய முகவரியை உள்ளிடவும்.",
+    "செய்திகள் நிறுத்தப்பட்டன.",
+  ],
+];
+const states = ["Waiting for customer", "Action pending", "Resolved"];
+export function Story({ signed }: { signed: boolean }) {
+  const [lang, language] = useState(0),
+    [choice, choose] = useState(0),
+    [stage, set] = useState(0),
+    [gate, advance] = useState(0),
+    [owner, claim] = useState(""),
+    [feed, update] = useState<{
+      total: number;
+      rows: { awb: string; brand: string }[];
+    }>();
+  const words = scripts[lang];
+  useEffect(() => {
+    const c = new AbortController();
+    fetch("/live/feed", { signal: c.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((v) => {
+        if (v?.rows) update(v);
+      })
+      .catch(() => {});
+    return () => c.abort();
+  }, []);
+  const gates = ["Proposal", "Explicit consent", "Ledger readback"];
+  return (
+    <>
+      <dl className="ribbon">
+        {[
+          ["Open sandbox reports", feed ? <Roll value={feed.total} /> : "—"],
+          ["Language options", "04"],
+          ["Replies after STOP", "0"],
+          ["Confirmation source", "Carrier ledger"],
+        ].map(([k, v]) => (
+          <div key={String(k)}>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <section id="languages" className="split-story">
+        <div>
+          <p className="eyebrow">Interactive example</p>
+          <h2>
+            One conversation,
+            <br />
+            four ways to reply.
+          </h2>
+          <div className="tabs">
+            {scripts.map(([name], i) => (
+              <button
+                key={name}
+                aria-pressed={i === lang}
+                onClick={() => language(i)}
+              >
+                {lang === i && <Pill id="lang" />}
+                {name}
+              </button>
+            ))}
+          </div>
+          <ol className="progress-list">
+            {states.map((s, i) => (
+              <li key={s} className={i <= stage ? "done" : ""}>
+                {i < stage ? <Check /> : <span>0{i + 1}</span>}
+                {choice === 3 && i === 2 ? "Suppressed" : s}
+              </li>
+            ))}
+          </ol>
+        </div>
+        <div className="phone">
+          <div className="flex-between">
+            <strong>
+              <MessagesSquare /> RescueFlow
+            </strong>
+            <button
+              className="btn"
+              onClick={() => {
+                choose(0);
+                set(0);
+              }}
+            >
+              Reset
+            </button>
+          </div>
+          <div key={lang} aria-live="polite">
+            <p>{words[1]}</p>
+            {choice > 0 && (
+              <>
+                <p className="mine">
+                  {choice === 3 ? "STOP" : words[choice + 1]}
+                </p>
+                <p>{words[choice + 3]}</p>
+              </>
+            )}
+            {stage === 2 && choice === 1 && (
+              <p>
+                <Check /> Reattempt confirmed · Example
+              </p>
+            )}
+          </div>
+          {!choice ? (
+            <div className="controls">
+              {[words[2], words[3], "STOP"].map((v, i) => (
+                <button
+                  key={i}
+                  className="btn"
+                  onClick={() => {
+                    choose(i + 1);
+                    set(i === 2 ? 2 : 1);
+                  }}
+                >
+                  {v}
+                </button>
+              ))}
+            </div>
+          ) : (
+            stage === 1 && (
+              <button
+                className="btn primary"
+                onClick={() => {
+                  if (choice === 2) {
+                    choose(1);
+                  } else set(2);
+                }}
+              >
+                {choice === 2
+                  ? "Use sample address & request morning"
+                  : "Confirm reattempt"}
+                <ArrowRight />
+              </button>
+            )
+          )}
+        </div>
+      </section>
+      <section className="story-grid" id="workflow">
+        <article className="spot">
+          <p className="eyebrow">
+            <ShieldCheck /> Decision checks
+          </p>
+          <h3>{gates[gate]}</h3>
+          <p>
+            {
+              [
+                "Suggest a new window without changing the order.",
+                "Wait for a clear yes before requesting a change.",
+                "Check the carrier record before counting a rescue.",
+              ][gate]
+            }
+          </p>
+          <button className="btn" onClick={() => advance((gate + 1) % 3)}>
+            {gate === 2 ? "Restart" : gates[gate + 1]}
+            <ArrowRight />
+          </button>
+        </article>
+        <article className="spot">
+          <p className="eyebrow">
+            <Radio /> Dellivery sandbox
+          </p>
+          {feed?.rows.slice(0, 3).map((r) => (
+            <div className="preview-row" key={r.awb}>
+              {r.brand}
+              <code>{r.awb}</code>
+              <CopyId value={r.awb} />
+            </div>
+          ))}
+          <Link href="/live">
+            View live feed <ArrowRight />
+          </Link>
+        </article>
+        <article className="spot">
+          <p className="eyebrow">
+            <Lock /> Operator handoff
+          </p>
+          <h3>{owner ? owner + " owns the case" : "One case, one owner"}</h3>
+          <div className="controls">
+            {["Mira", "Ravi"].map((name) => (
+              <button
+                className="btn"
+                disabled={!!owner}
+                key={name}
+                onClick={() => claim(name)}
+              >
+                {owner === name ? <Check /> : owner ? <Lock /> : null}
+                {name}
+              </button>
+            ))}
+            {owner && (
+              <button className="btn" onClick={() => claim("")}>
+                Release
+              </button>
+            )}
+          </div>
+        </article>
+        <article className="spot">
+          <p className="eyebrow">
+            <Clock3 /> Cutoff priority · Example
+          </p>
+          <h3>Review the tightest windows first.</h3>
+          {[8, 24, 40].map((v) => (
+            <div className="preview-row" key={v}>
+              {v} min
+              <span className="track">
+                <i style={{ width: (50 - v) * 2 + "%" }} />
+              </span>
+            </div>
+          ))}
+        </article>
+      </section>
+      <section className="split-story closing">
+        <div>
+          <p className="eyebrow">Recovery desk</p>
+          <h2>
+            From exception
+            <br />
+            to next attempt.
+          </h2>
+          <Link
+            className="btn primary magnet"
+            href={signed ? "/dashboard" : "/login?create=1"}
+          >
+            {signed ? "Open dashboard" : "Create account"}
+            <ArrowRight />
+          </Link>
+        </div>
+        <div>
+          {[
+            "Review the courier’s report and the time left before cutoff.",
+            "Ask the customer in their preferred language.",
+            "Resolve unclear replies with a human operator.",
+            "Verify the new attempt and track delivery separately.",
+          ].map((t, i) => (
+            <motion.p
+              key={i}
+              initial={false}
+              whileInView={{ opacity: 1 }}
+              viewport={{ amount: 0.7 }}
+            >
+              <b>0{i + 1}</b>
+              {t}
+            </motion.p>
+          ))}
+        </div>
+      </section>
+    </>
+  );
+}
+export function Preview() {
+  const [active, set] = useState(0);
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+    const t = setInterval(() => set((n) => (n + 1) % 3), 4500);
+    return () => clearInterval(t);
+  }, []);
+  return (
+    <aside className="auth-art">
+      <p className="eyebrow">
+        <Truck /> Example case · DLV82740193
+      </p>
+      <h2>
+        Follow the recovery
+        <br />
+        as it happens.
+      </h2>
+      {[
+        "Address confirmed in Hinglish",
+        "Operator takeover · 14 min left",
+        "Reattempt verified in carrier ledger",
+      ].map((s, i) => (
+        <button key={s} aria-pressed={active === i} onClick={() => set(i)}>
+          <span>0{i + 1}</span>
+          {s}
+          {i <= active && <Check />}
+        </button>
+      ))}
+    </aside>
+  );
+}
+import { Popover } from "radix-ui";
+import { Dialog } from "./ui";
+export function Anchored({
+  anchor,
+  title,
+  close,
+  children,
+}: {
+  anchor: string;
+  title: string;
+  close: () => void;
+  children: ReactNode;
+}) {
+  const [wide, set] = useState(false);
+  useEffect(() => {
+    const q = matchMedia("(min-width:900px)");
+    const check = () => set(q.matches);
+    check();
+    q.addEventListener("change", check);
+    return () => q.removeEventListener("change", check);
+  }, []);
+  const target =
+    typeof document !== "undefined"
+      ? document.querySelector<HTMLElement>(anchor)
+      : null;
+  if (!wide || !target || !target.offsetWidth)
+    return (
+      <Dialog title={title} close={close}>
+        {children}
+      </Dialog>
+    );
+  return (
+    <Popover.Root
+      open
+      onOpenChange={(v) => {
+        if (!v) close();
+      }}
+    >
+      <Popover.Anchor virtualRef={{ current: target }} />
+      <Popover.Portal>
+        <Popover.Content
+          className="float-menu"
+          aria-label={title}
+          sideOffset={10}
+          collisionPadding={12}
+          align="end"
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            target.focus();
+          }}
+        >
+          <h3>{title}</h3>
+          {children}
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}

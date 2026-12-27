@@ -1,5 +1,14 @@
 "use client";
 import { useEffect, useState, useRef, type ReactNode } from "react";
+import { Roll, Anchored, Pill } from "./Craft";
+import { motion } from "motion/react";
+import {
+  Check,
+  MessageSquare,
+  CheckCircle2,
+  Timer,
+  TriangleAlert,
+} from "lucide-react";
 import LiveFeed from "./LiveFeed";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -87,11 +96,13 @@ export const rate = (n: number, d: number) =>
 function Digits({ value }: { value: string }) {
   return (
     <span className="digits" role="img" aria-label={"Rescue rate " + value}>
-      {value.split("").map((v, i) => (
-        <span key={i + v} aria-hidden>
-          {v}
-        </span>
-      ))}
+      {Number.isFinite(parseFloat(value)) ? (
+        <>
+          <Roll value={parseFloat(value)} />%
+        </>
+      ) : (
+        value
+      )}{" "}
     </span>
   );
 }
@@ -203,7 +214,11 @@ export function Chart({ o }: { o: Overview }) {
               >
                 <span
                   className="bar-outer"
-                  style={{ height: (b.total / top) * 100 + "%" }}
+                  key={b.at + b.total}
+                  style={{
+                    animationDelay: i * 12 + "ms",
+                    height: (b.total / top) * 100 + "%",
+                  }}
                 >
                   <span
                     style={{ height: (b.rescued / (b.total || 1)) * 100 + "%" }}
@@ -312,16 +327,27 @@ export function Stats({ o }: { o: Overview }) {
           o.average_minutes === null ? "N/A" : o.average_minutes + " min",
         ],
         ["Failed operations", o.failed],
-      ].map(([l, v]) => (
+      ].map(([l, v], i) => (
         <div key={l}>
-          <dt>{l}</dt>
-          <dd>{v}</dd>
+          <dt>
+            {
+              [
+                <MessageSquare key="m" />,
+                <CheckCircle2 key="c" />,
+                <Timer key="t" />,
+                <TriangleAlert key="a" />,
+              ][i]
+            }
+            {l}
+          </dt>
+          <dd>{typeof v === "number" ? <Roll value={v} /> : v}</dd>
         </div>
       ))}
     </dl>
   );
 }
 export function Desk() {
+  const { revision } = useApp();
   const [brand, setBrand] = useState(""),
     [hours, setHours] = useState("8");
   const overview = useData<Overview>(
@@ -351,16 +377,17 @@ export function Desk() {
           <h1>Recovery desk</h1>
         </div>
         <div className="title-controls">
-          <p className="mono">Updated {time(o?.as_of ?? null)} IST</p>
+          <p className="mono">
+            <i key={revision} className="pulse" /> Updated{" "}
+            {time(o?.as_of ?? null)} IST
+          </p>
           <OverviewControls {...{ brand, setBrand, hours, setHours }} />
         </div>
       </div>
       {process.env.NEXT_PUBLIC_RF_SANDBOX === "1" && (
         <>
           <LiveFeed canCreate />
-          <p className="eyebrow">
-            Simulation · Recovery metrics
-          </p>
+          <p className="eyebrow">Simulation · Recovery metrics</p>
         </>
       )}
       {(overview.error || review.error) && (
@@ -377,7 +404,11 @@ export function Desk() {
         {q ? (
           <section className="attention">
             <p className="eyebrow">
-              <Clock3 />
+              {diff !== null && diff <= 30 ? (
+                <i className="pulse urgent" />
+              ) : (
+                <Clock3 />
+              )}{" "}
               Human review
             </p>
             <h2>
@@ -397,15 +428,21 @@ export function Desk() {
             <dl className="facts">
               <div>
                 <dt>High priority</dt>
-                <dd>{q.urgent}</dd>
+                <dd>
+                  <Roll value={q.urgent} />
+                </dd>
               </div>
               <div>
                 <dt>Awaiting assignment</dt>
-                <dd>{q.unassigned}</dd>
+                <dd>
+                  <Roll value={q.unassigned} />
+                </dd>
               </div>
               <div>
                 <dt>Carrier result unclear</dt>
-                <dd>{q.uncertain}</dd>
+                <dd>
+                  <Roll value={q.uncertain} />
+                </dd>
               </div>
             </dl>
             <Link
@@ -473,7 +510,7 @@ function Queue({
     [filters, openFilters] = useState(false);
   const brands = useData<Brand[]>("/brands");
   const [scope, filter] = useState<Record<string, string>>({
-    brand,
+    brand: review ? brand : params.get("brand") || "",
     state: review ? "HUMAN_REVIEW" : params.get("state") || "",
   });
   const [sort, order] = useState("cutoff"),
@@ -563,7 +600,10 @@ function Queue({
           </div>
         )}
         <div className="controls">
-          <button className="btn" onClick={() => openFilters(true)}>
+          <button
+            className="btn filters-origin"
+            onClick={() => openFilters(true)}
+          >
             Filters {applied.length ? "(" + applied.length + ")" : ""}
             <ListFilter />
           </button>
@@ -643,8 +683,11 @@ function Queue({
                 page(0);
               }}
             >
+              {owner === opt && <Pill id="queue-segment" />}
               {["All cases", "Unassigned", "Claimed"][i]}{" "}
-              {opt && data?.[opt as "claimed" | "unassigned"]}
+              {opt && data && (
+                <Roll value={data[opt as "claimed" | "unassigned"]} />
+              )}
             </button>
           ))}
         </div>
@@ -677,9 +720,10 @@ function Queue({
                 ))}
               </tr>
             </thead>
-            <tbody key={qs.toString()}>
+            <tbody>
               {data.items.map((s) => (
-                <tr
+                <motion.tr
+                  layout="position"
                   key={s.awb}
                   className={current === s.awb ? "selected" : ""}
                   onClick={(e) => {
@@ -731,7 +775,7 @@ function Queue({
                   <td>
                     <ChevronRight />
                   </td>
-                </tr>
+                </motion.tr>
               ))}
             </tbody>
           </table>
@@ -764,7 +808,11 @@ function Queue({
         </div>
       )}
       {filters && (
-        <Dialog title="Filter shipments" close={() => openFilters(false)}>
+        <Anchored
+          anchor=".filters-origin"
+          title="Filter shipments"
+          close={() => openFilters(false)}
+        >
           <form
             className="fields"
             onSubmit={(e) => {
@@ -816,7 +864,7 @@ function Queue({
               </button>
             </div>
           </form>
-        </Dialog>
+        </Anchored>
       )}
       {current && (
         <Inspector
@@ -835,6 +883,12 @@ function Queue({
 }
 function Inspector({ awb, close }: { awb: string; close: () => void }) {
   const { toast, user } = useApp();
+  const [copied, copy] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const id = setTimeout(() => copy(false), 1600);
+    return () => clearTimeout(id);
+  }, [copied]);
   const {
     data: d,
     error,
@@ -855,13 +909,14 @@ function Inspector({ awb, close }: { awb: string; close: () => void }) {
             onClick={async () => {
               try {
                 await navigator.clipboard.writeText(d.awb);
+                copy(true);
                 toast("Shipment ID copied");
               } catch (e) {
                 toast(problem(e), true);
               }
             }}
           >
-            {d.awb} <Copy />
+            {d.awb} {copied ? <Check /> : <Copy />}
           </button>
           <Status value={d.state} />
           <dl className="facts">
@@ -883,7 +938,7 @@ function Inspector({ awb, close }: { awb: string; close: () => void }) {
           <h3>Case history</h3>
           <ol className="history">
             {d.timeline.map((event, i) => (
-              <li key={i}>
+              <li key={i} style={{ animationDelay: 40 * i + "ms" }}>
                 <div>
                   <strong>{event.title}</strong>
                   <p>{event.detail}</p>
@@ -1006,9 +1061,12 @@ function Intake({
           }}
         >
           <label>
-            Shipment AWB
+            Shipment AWB <Check aria-hidden className="valid-awb" />
             <input
               name="awb"
+              onBlur={(e) => {
+                e.currentTarget.value = e.currentTarget.value.toUpperCase();
+              }}
               autoComplete="off"
               required
               pattern="[A-Za-z0-9]{6,40}"

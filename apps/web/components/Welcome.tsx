@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { Courier, Pill, Story } from "./Craft";
+import { useEffect, useState } from "react";
 import {
   ArrowRight,
   PackageX,
@@ -36,6 +37,12 @@ export default function Welcome({ signed }: { signed: boolean }) {
   const [step, set] = useState(0),
     s = steps[step],
     Icon = s.icon;
+  const [paused, pause] = useState(false);
+  useEffect(() => {
+    if (paused || matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+    const id = setTimeout(() => set((n) => (n + 1) % 3), 6500);
+    return () => clearTimeout(id);
+  }, [paused, step]);
   return (
     <main className="welcome">
       <header className="flex-between">
@@ -43,6 +50,11 @@ export default function Welcome({ signed }: { signed: boolean }) {
           <Mark />
           RescueFlow
         </span>
+        <nav className="jump">
+          <a href="#workflow">Workflow</a>
+          <a href="#languages">Multilingual AI</a>
+          <Link href="/live">Live feed</Link>
+        </nav>
         <div className="welcome-actions">
           <ThemeSwitch />
           <Link className="btn" href={signed ? "/dashboard" : "/login"}>
@@ -66,20 +78,24 @@ export default function Welcome({ signed }: { signed: boolean }) {
           </p>
           <div className="welcome-actions">
             <Link
-              className="btn primary"
+              className="btn primary magnet"
               href={signed ? "/dashboard" : "/login?create=1"}
             >
               {signed ? "Open dashboard" : "Create account"}
               <ArrowRight />
             </Link>
             <Link className="btn" href="/live">
-              View live feed
+              <i className="pulse" /> View live feed
               <ArrowUpRight />
             </Link>
           </div>
         </div>
         <section
           className="route-map"
+          onMouseEnter={() => pause(true)}
+          onMouseLeave={() => pause(false)}
+          onFocus={() => pause(true)}
+          onBlur={() => pause(false)}
           aria-label="Interactive shipment example"
         >
           <div className="flex-between">
@@ -116,6 +132,13 @@ export default function Welcome({ signed }: { signed: boolean }) {
               fill="none"
             />
             <path
+              d="M58 206 L146 181 Q157 178 154 165 L140 115 Q136 102 150 98 L254 68 L292 197 Q295 207 306 204 L454 160"
+              stroke="#91ae99"
+              strokeDasharray="5 7"
+              strokeWidth="3"
+              fill="none"
+            />
+            <path
               id="drive"
               d="M58 206 L146 181 Q157 178 154 165 L140 115 Q136 102 150 98 L254 68 L292 197 Q295 207 306 204 L454 160"
               fill="none"
@@ -137,16 +160,9 @@ export default function Welcome({ signed }: { signed: boolean }) {
                   stroke="#102c24"
                   strokeWidth="4"
                 />
-                {i === step && (
-                  <path
-                    d="M-9 -5L0 -10L9 -5V6L0 11L-9 6ZM-9 -5L0 0L9 -5M0 0V11"
-                    fill="none"
-                    stroke="#142f26"
-                    strokeWidth="2"
-                  />
-                )}
               </g>
             ))}
+            <Courier step={step} />
           </svg>
           <div className="route-status" key={step} aria-live="polite">
             <div className="flex-between">
@@ -165,7 +181,7 @@ export default function Welcome({ signed }: { signed: boolean }) {
                 aria-pressed={step === i}
                 aria-label={item.title}
               >
-                0{i + 1}
+                {step === i && <Pill id="route" />}0{i + 1}
               </button>
             ))}
             <button onClick={() => set((step + 1) % 3)}>
@@ -173,10 +189,25 @@ export default function Welcome({ signed }: { signed: boolean }) {
               <ArrowRight />
             </button>
           </div>
+          <div
+            key={step}
+            className="autobar"
+            style={{ animationPlayState: paused ? "paused" : "running" }}
+          />
         </section>
       </div>
+      <Story signed={signed} />
       <footer>
-        <MapPin /> Dellivery sandbox · Synthetic shipment data
+        <span>
+          <MapPin /> Dellivery sandbox · Synthetic shipment data
+        </span>
+        <Link
+          className="btn magnet"
+          href={signed ? "/dashboard" : "/login?create=1"}
+        >
+          {signed ? "Open recovery desk" : "Start a recovery"}
+          <ArrowUpRight />
+        </Link>
       </footer>
     </main>
   );

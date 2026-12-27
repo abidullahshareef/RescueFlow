@@ -273,6 +273,16 @@ function MessageHistory({
   );
 }
 
+function flash(node: HTMLElement | null) {
+  if (node && !matchMedia("(prefers-reduced-motion:reduce)").matches)
+    node.animate(
+      [
+        { boxShadow: "0 0 0 3px var(--advice)" },
+        { boxShadow: "0 0 0 8px transparent" },
+      ],
+      { duration: 1400 },
+    );
+}
 function Composer({
   draft,
   update,
@@ -300,6 +310,15 @@ function Composer({
         if (!locked && !busy && draft.trim()) onSend();
       }}
     >
+      {numeric && (
+        <div className="pin-box" aria-hidden>
+          {Array.from({ length: 6 }, (_, i) => (
+            <span key={i} data-filled={!!draft[i]}>
+              {draft[i] || "·"}
+            </span>
+          ))}
+        </div>
+      )}
       <textarea
         id="chat-input"
         aria-label={label}
@@ -653,6 +672,7 @@ function Case({
                 onClick={() => {
                   const target = document.getElementById("msg-" + source.id);
                   target?.focus();
+                  flash(target);
                   target?.scrollIntoView({ block: "nearest" });
                 }}
               >
@@ -664,6 +684,7 @@ function Case({
                   disabled={!!draft || !!busy}
                   onClick={() => {
                     update(d.suggestion!);
+                    flash(document.getElementById("chat-input"));
                     document.getElementById("chat-input")?.focus();
                   }}
                 >
@@ -677,7 +698,9 @@ function Case({
           >
             <div>
               <h2>{terminal(d.state) ? human(d.state) : "Human review"}</h2>
-              <span>{mine ? "Assigned to you" : d.owner || "Unassigned"}</span>
+              <span className={mine ? "owned" : ""}>
+                {mine ? "Assigned to you" : d.owner || "Unassigned"}
+              </span>
             </div>
             {!terminal(d.state) && (
               <p>
@@ -799,6 +822,7 @@ function ReplyChoices({
     return (
       <Action
         key={text}
+        style={{ animationDelay: i * 35 + "ms" }}
         className={
           dangerous
             ? "danger"
@@ -1014,6 +1038,18 @@ function CustomerThread({ id }: { id: string }) {
           {config.data?.demo && <small>Sandbox</small>}
           {d && !closed && (
             <label className="chat-lang">
+              <b aria-hidden>
+                {
+                  (
+                    {
+                      English: "EN",
+                      Hindi: "हिंदी",
+                      Tamil: "தமிழ்",
+                      Hinglish: "Hinglish",
+                    } as Record<string, string>
+                  )[d.language]
+                }
+              </b>
               <Languages />
               <select
                 value={d.language}
@@ -1055,7 +1091,12 @@ function CustomerThread({ id }: { id: string }) {
             </time>
           </div>
           <h1>{heading}</h1>
-          <MessageHistory customer messages={d.messages} language={d.language}>
+          <MessageHistory
+            key={d.language}
+            customer
+            messages={d.messages}
+            language={d.language}
+          >
             <ReplyChoices
               key={d.version}
               d={d}

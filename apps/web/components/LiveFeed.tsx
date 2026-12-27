@@ -1,4 +1,6 @@
 "use client";
+import { AnimatePresence, motion } from "motion/react";
+import { Roll } from "./Craft";
 import { useEffect, useState, useRef } from "react";
 import {
   RefreshCw,
@@ -33,12 +35,19 @@ export default function LiveFeed({
     [err, error] = useState(""),
     [created, mark] = useState(""),
     [more, expand] = useState(false);
+  const [posting, postState] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => copy(""), 1800);
+    return () => clearTimeout(timer);
+  }, [copied]);
   const lock = useRef(false),
     id = useRef("");
   async function sync(create = false) {
     if (lock.current) return;
     lock.current = true;
     working(true);
+    postState(create);
     error("");
     try {
       if (create) {
@@ -63,6 +72,7 @@ export default function LiveFeed({
     } finally {
       lock.current = false;
       working(false);
+      postState(false);
     }
   }
   useEffect(() => {
@@ -78,20 +88,42 @@ export default function LiveFeed({
         <div>
           <p className="eyebrow">Dellivery TMS · Sandbox</p>
           <h2>
-            {data
-              ? data.total.toLocaleString("en-IN") + " open delivery failures"
-              : "Delivery failures"}
+            {data ? (
+              <>
+                <Roll value={data.total} /> open delivery failures
+              </>
+            ) : (
+              "Delivery failures"
+            )}
           </h2>
         </div>
         <div>
           <button disabled={busy} onClick={() => sync()}>
-            <RefreshCw size={15} />
+            <RefreshCw className={busy ? "spin" : ""} size={15} />
+            <svg
+              key={data?.at}
+              aria-hidden="true"
+              width="18"
+              height="18"
+              viewBox="0 0 20 20"
+            >
+              <circle
+                className="countdown"
+                cx="10"
+                cy="10"
+                r="8"
+                pathLength="1"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              />
+            </svg>
             Refresh
           </button>
           {canCreate ? (
             <button disabled={busy} onClick={() => sync(true)}>
               <Plus size={16} />
-              Create test failure
+              {posting ? "Creating in Dellivery…" : "Create test failure"}
             </button>
           ) : (
             <a className="btn" href="/login">
@@ -117,38 +149,55 @@ export default function LiveFeed({
           · {created}
         </p>
       )}
-      {data?.rows.slice(0, more ? 10 : 3).map((r) => (
-        <div className={styles.row} key={r.awb}>
-          <b>{r.brand}</b>
-          <button
-            aria-label={"Copy tracking number " + r.awb}
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(r.awb);
-                copy(r.awb);
-                setTimeout(() => copy(""), 1800);
-              } catch {
-                error("Select and copy the tracking number manually.");
-              }
-            }}
+      <AnimatePresence initial={false}>
+        {data?.rows.slice(0, more ? 10 : 3).map((r, i) => (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.2, delay: i * 0.025 }}
+            className={styles.row + " feed-row"}
+            style={{ animationDelay: i * 35 + "ms" }}
+            data-new={created === r.awb}
+            key={r.awb}
           >
-            <code>{r.awb}</code>
-            {copied === r.awb ? <Check /> : <Copy />}
-          </button>
-          <span>{r.reason_code.toLowerCase().replaceAll("_", " ")}</span>
-          <span>
-            {r.payment_mode} · Attempt {r.attempt_no}
-          </span>
-          <span>
-            {new Date(r.attempted_at).toLocaleDateString("en-GB", {
-              timeZone: "Asia/Kolkata",
-              day: "numeric",
-              month: "short",
-            })}{" "}
-            · {time(r.attempted_at)} IST
-          </span>
-        </div>
-      ))}
+            <b>{r.brand}</b>
+            <button
+              aria-label={"Copy tracking number " + r.awb}
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(r.awb);
+                  copy(r.awb);
+                } catch {
+                  error("Select and copy the tracking number manually.");
+                }
+              }}
+            >
+              <code>{r.awb}</code>
+              {copied === r.awb ? (
+                <>
+                  <Check />
+                  <small>Copied!</small>
+                </>
+              ) : (
+                <Copy />
+              )}
+            </button>
+            <span>{r.reason_code.toLowerCase().replaceAll("_", " ")}</span>
+            <span>
+              {r.payment_mode} · Attempt {r.attempt_no}
+            </span>
+            <span>
+              {new Date(r.attempted_at).toLocaleDateString("en-GB", {
+                timeZone: "Asia/Kolkata",
+                day: "numeric",
+                month: "short",
+              })}{" "}
+              · {time(r.attempted_at)} IST
+            </span>
+          </motion.div>
+        ))}
+      </AnimatePresence>
       {data && data.rows.length > 3 && (
         <button onClick={() => expand(!more)}>
           {more ? <ChevronUp /> : <ChevronDown />}

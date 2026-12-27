@@ -1,4 +1,5 @@
 "use client";
+import { Pill, CopyId, Roll } from "./Craft";
 import { useState, useEffect } from "react";
 import { ArrowUpRight, Check, Clock, Save, Search } from "lucide-react";
 import { useForm } from "react-hook-form";
@@ -53,7 +54,10 @@ function Events({ items }: { items: Audit[] }) {
             <strong>{item.title}</strong>
             <p>{item.detail}</p>
           </div>
-          <span>{item.actor}</span>
+          <span className="actor">
+            {item.actor}
+            <CopyId value={String(item.id)} />
+          </span>
           {item.awb && (
             <Link
               href={"/shipments/" + encodeURIComponent(item.awb)}
@@ -73,12 +77,24 @@ export function Feed({ recent = false }: { recent?: boolean }) {
   const { data, error, refresh } = useData<Audit[]>("/audit");
   const [term, set] = useState(""),
     [page, go] = useState(0);
-  const filtered = data?.filter((a) =>
-    [a.actor, a.title, a.awb, a.detail, a.id, stamp(a.at)]
-      .join(" ")
-      .toLowerCase()
-      .includes(term.trim().toLowerCase()),
-  );
+  const [kind, pick] = useState(0);
+  const filtered = data
+    ?.filter(
+      (a) =>
+        [
+          true,
+          /agent/i.test(a.actor),
+          !/agent|system/i.test(a.actor),
+          /policy|brand/i.test(a.title),
+          /intake|created|received/i.test(a.title),
+        ][kind],
+    )
+    .filter((a) =>
+      [a.actor, a.title, a.awb, a.detail, a.id, stamp(a.at)]
+        .join(" ")
+        .toLowerCase()
+        .includes(term.trim().toLowerCase()),
+    );
   return (
     <section className="block">
       {recent ? (
@@ -90,6 +106,27 @@ export function Feed({ recent = false }: { recent?: boolean }) {
         </div>
       ) : (
         <>
+          <div className="tabs">
+            {[
+              "All",
+              "Agent decisions",
+              "Operator actions",
+              "Policy updates",
+              "Intake",
+            ].map((v, i) => (
+              <button
+                key={i}
+                aria-pressed={kind === i}
+                onClick={() => {
+                  pick(i);
+                  go(0);
+                }}
+              >
+                {kind === i && <Pill id="audit" />}
+                {v}
+              </button>
+            ))}
+          </div>
           <label className="searchbox">
             <Search />
             <input
@@ -151,6 +188,32 @@ export function AuditLog() {
     </>
   );
 }
+function Heart({ at }: { at: string | null }) {
+  const [now, tick] = useState(Date.now);
+  useEffect(() => {
+    const t = setInterval(() => tick(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const age = at
+    ? Math.max(0, Math.floor((now - Date.parse(at)) / 1000))
+    : Infinity;
+  return (
+    <div
+      className="heart"
+      style={{ color: age < 60 ? "var(--verified)" : "var(--attention)" }}
+    >
+      <svg viewBox="0 0 120 34" aria-hidden="true">
+        <path
+          d="M0 18H32L39 10L46 28L55 3L65 31L73 18H120"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+        />
+      </svg>
+      {at ? "Last seen " + age + "s ago" : "Waiting for heartbeat"}
+    </div>
+  );
+}
 export function Agents() {
   const { data: d, error, refresh } = useData<Monitor>("/agents", 15000);
   return (
@@ -165,6 +228,7 @@ export function Agents() {
         <>
           <section className="paper block monitor">
             <h2>Worker heartbeat</h2>
+            <Heart at={d.worker_at} />
             <p>
               <Clock />{" "}
               {d.worker_at
@@ -183,7 +247,9 @@ export function Agents() {
               {Object.entries(d.states).map(([k, v]) => (
                 <Link key={k} href={"/shipments?state=" + k}>
                   <Status value={k} />
-                  <strong>{v}</strong>
+                  <strong>
+                    <Roll value={v} />
+                  </strong>
                   <ArrowUpRight />
                 </Link>
               ))}
@@ -251,7 +317,9 @@ function Breakdown({
                   {v} · {rate(v, total)}
                 </span>
               </div>
-              <meter max={total} value={v} aria-label={k} />
+              <span className="track">
+                <i key={v} style={{ width: (v / (total || 1)) * 100 + "%" }} />
+              </span>
             </div>
           ))
       ) : (
@@ -261,6 +329,8 @@ function Breakdown({
   );
 }
 export function Analytics() {
+  const [cost, price] = useState(100),
+    [share, percent] = useState(50);
   const [brand, setBrand] = useState(""),
     [hours, setHours] = useState("24");
   const {
@@ -308,23 +378,64 @@ export function Analytics() {
                     <td>
                       <span className="brand-cell">
                         <BrandIcon name={b.name} />
-                        {b.name}
+                        <Link
+                          href={
+                            "/shipments?brand=" + encodeURIComponent(b.name)
+                          }
+                        >
+                          {b.name} <ArrowUpRight />
+                        </Link>
                       </span>
                     </td>
                     <td>{b.total}</td>
                     <td>{b.rescued}</td>
-                    <td>{rate(b.rescued, b.total)}</td>
+                    <td>
+                      {rate(b.rescued, b.total)}
+                      <span className="track">
+                        <i
+                          style={{
+                            width: (b.rescued / (b.total || 1)) * 100 + "%",
+                          }}
+                        />
+                      </span>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </section>
           <section className="block">
-            <h2>Return impact</h2>
+            <h2>Modelled return savings</h2>
             <p>
-              Cost per rescue and return-to-origin savings are unavailable until
-              matched returns and verified costs are connected.
+              Scenario only. Confirmed reattempts do not guarantee delivery.
             </p>
+            <div className="model">
+              <label>
+                Return cost (₹)
+                <input
+                  type="number"
+                  min={0}
+                  max={100000}
+                  value={cost}
+                  onChange={(e) =>
+                    price(Math.min(100000, Math.max(0, Number(e.target.value))))
+                  }
+                />
+              </label>
+              <label>
+                Assumed returns avoided · {share}%
+                <input
+                  type="range"
+                  value={share}
+                  onChange={(e) => percent(Number(e.target.value))}
+                />
+              </label>
+              <output>
+                Estimated savings
+                <br />₹
+                <Roll value={Math.round((cost * share * o.rescued) / 100)} />
+              </output>
+            </div>{" "}
           </section>
         </>
       ) : (
@@ -449,7 +560,8 @@ function Editor({ brand, done }: { brand: Brand; done: (b: Brand) => void }) {
           )}
           {error && <Failure message={error} />}
           {!readOnly && (
-            <div className="controls">
+            <div className="controls policy-save">
+              {isDirty && <b>Unsaved changes</b>}
               <Action
                 className="primary"
                 disabled={!isDirty || conflict}

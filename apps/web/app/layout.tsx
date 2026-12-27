@@ -3,6 +3,8 @@ import "@fontsource/newsreader/latin-500.css";
 import "@fontsource/noto-sans-devanagari/devanagari-400.css";
 import "@fontsource/noto-sans-tamil/tamil-400.css";
 import "./global.css";
+import "./craft.css";
+import { Surface } from "../components/Craft";
 export const metadata: Metadata = {
   title: "RescueFlow · Delivery operations",
   description:
@@ -16,7 +18,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: bootstrap }} />
       </head>
-      <body>{children}</body>
+      <body>
+        <Surface>{children}</Surface>
+      </body>
     </html>
   );
 }
