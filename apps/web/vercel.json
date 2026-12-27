@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
-  "buildCommand": "node check-deployment.mjs --backend && npm run build",
+  "buildCommand": "node build-vercel.mjs",
   "installCommand": "npx --yes pnpm@11.25.0 install --frozen-lockfile"
 }

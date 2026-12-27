@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, useRef, type ReactNode } from "react";
+import LiveFeed from "./LiveFeed";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -354,6 +355,14 @@ export function Desk() {
           <OverviewControls {...{ brand, setBrand, hours, setHours }} />
         </div>
       </div>
+      {process.env.NEXT_PUBLIC_RF_SANDBOX === "1" && (
+        <>
+          <LiveFeed />
+          <p className="eyebrow">
+            Simulation · Separate local recovery metrics
+          </p>
+        </>
+      )}
       {(overview.error || review.error) && (
         <Failure
           message={overview.error || review.error}

@@ -68,6 +68,21 @@ if (direct) {
     );
   }
   console.log("Web revision", revision || "unreported");
+  if (web.hostname === "rescueflow-theta.vercel.app" && process.env.RESCUE_PRIVATE !== "1") {
+    const live = await fetch(new URL("/live/feed", web), { signal: AbortSignal.timeout(45000) });
+    if (live.status !== 404) {
+      assert.equal(live.status, 200);
+      const feed = await live.json();
+      assert.equal(feed.source, "Dellivery sandbox");
+      assert(Number.isInteger(feed.total) && Array.isArray(feed.rows));
+      assert(Math.abs(Date.now() - feed.at) < 120000);
+      for (const row of feed.rows) {
+        assert(row.awb && row.reason_code && !row.customer && !row.address);
+      }
+      console.log("Sandbox release verified", feed.total, "open reports");
+      process.exit(0);
+    }
+  }
 }
 const config = await probe("/api/v1/config", 200);
 assert.match(config.headers.get("cache-control") || "", /no-store/);
