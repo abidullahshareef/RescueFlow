@@ -1,4 +1,5 @@
 """Isolated Vercel interview demo. Never use a private database or external messaging."""
+
 import os
 import secrets
 import tempfile
@@ -15,8 +16,8 @@ os.environ.update(
     RESCUE_WORKER="on_demand",
     RESCUE_ORIGIN="https://rescueflow-theta.vercel.app",
 )
-from rescue import bootstrap, store  # noqa: E402
-from rescue.main import app  # noqa: E402, F401
+from rescue import bootstrap, store
+from rescue.main import app
 
 store.Base.metadata.create_all(store.db)
 bootstrap.init()

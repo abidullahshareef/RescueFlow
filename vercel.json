@@ -10,8 +10,7 @@
     "pilot": {
       "root": "apps/api",
       "framework": "fastapi",
-      "entrypoint": "vercel_demo.py",
-      "runtime": "python3.12"
+      "entrypoint": "vercel_demo:app"
     }
   },
   "rewrites": [
