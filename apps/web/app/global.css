@@ -1735,3 +1735,220 @@ th:last-child {
 .rf-drawer {
   touch-action: pan-y pinch-zoom;
 }
+
+.top-inner,
+.page,
+.login-screen {
+  max-width: none;
+  width: 100%;
+  margin: 0;
+}
+.desktop-nav a,
+.menu-links a {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.desktop-nav {
+  gap: clamp(12px, 1.8vw, 38px);
+}
+@media (min-width: 901px) and (max-width: 1160px) {
+  .desktop-nav a svg {
+    display: none;
+  }
+  .top-inner {
+    padding-inline: 16px;
+  }
+  .tools {
+    gap: 2px;
+  }
+}
+.welcome,
+.login-screen {
+  padding: 24px var(--pad);
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+.welcome header,
+.login-screen header {
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--divider);
+}
+.welcome-actions,
+.stepper,
+.route-map span,
+.intro .eyebrow,
+.welcome footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.journey {
+  display: grid;
+  grid-template-columns: 1.08fr 1fr;
+  align-items: center;
+  gap: 5vw;
+  padding-block: 5vw;
+  flex: 1;
+}
+.intro h1 {
+  font-size: clamp(48px, 6.6vw, 140px);
+  line-height: 1;
+  letter-spacing: -0.055em;
+  margin: 26px 0 18px;
+}
+.intro > p:not(.eyebrow) {
+  max-width: 46ch;
+  color: var(--secondary);
+  font-size: clamp(17px, 1.35vw, 24px);
+  line-height: 1.55;
+}
+.intro .welcome-actions {
+  margin-top: 34px;
+}
+.welcome .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.route-map {
+  background: #17392f;
+  color: #f5faec;
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+.route-map > div {
+  padding: 20px clamp(16px, 2vw, 38px);
+}
+.route-map code,
+.route-map small {
+  color: #ccfa84;
+  font: 13px var(--mono);
+}
+.map-art {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.drive {
+  stroke-dasharray: 1;
+  animation: drive 1.6s ease-out both;
+}
+@keyframes drive {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.route-status,
+.intro,
+.login-screen section,
+.page {
+  animation: arrive 0.36s ease-out both;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 9px;
+  }
+  to {
+    opacity: 1;
+    translate: 0;
+  }
+}
+.route-status span {
+  font-size: clamp(17px, 1.5vw, 25px);
+  font-weight: 600;
+}
+.route-status p {
+  margin-top: 10px;
+  color: #d3e4d9;
+  min-height: 3em;
+}
+.stepper {
+  border-top: 1px solid #ffffff29;
+}
+.stepper button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 10px;
+  padding: 10px;
+  color: white;
+  background: #ffffff10;
+}
+.stepper button[aria-pressed="true"],
+.stepper button:hover {
+  background: #c5fa72;
+  color: #142f26;
+}
+.stepper button:last-child {
+  margin-left: auto;
+}
+.welcome footer {
+  color: var(--muted);
+  font-size: 13px;
+}
+.login-screen section {
+  margin: 8vh 0 0;
+  width: 100%;
+  max-width: 520px;
+}
+.login-screen section h1 {
+  margin-block: 14px;
+}
+.login-screen label {
+  display: grid;
+}
+.login-screen form {
+  margin: 20px 0;
+}
+.login-screen .switcher {
+  display: inline-flex;
+  gap: 8px;
+  color: var(--ink);
+  font-weight: 550;
+}
+.login-screen .switcher:hover {
+  text-decoration: underline;
+}
+@media (max-width: 850px) {
+  .journey {
+    grid-template-columns: 1fr;
+    gap: 36px;
+    padding: 48px 0;
+  }
+  .intro h1 {
+    font-size: clamp(40px, 10vw, 76px);
+  }
+  .route-map .flex-between {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .stepper {
+    gap: 6px;
+  }
+  .welcome-actions {
+    gap: 8px;
+  }
+  .welcome header .btn {
+    padding: 8px;
+  }
+  .welcome .word {
+    font-size: 18px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drive,
+  .route-status,
+  .intro,
+  .login-screen section,
+  .page {
+    animation: none;
+  }
+}

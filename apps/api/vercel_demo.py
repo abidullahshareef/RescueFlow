@@ -16,14 +16,11 @@ os.environ.update(
     RESCUE_WORKER="on_demand",
     RESCUE_ORIGIN="https://rescueflow-theta.vercel.app",
 )
-from rescue import bootstrap, store
+from rescue import bootstrap, neon_identity, store
 from rescue.main import app
 
 store.Base.metadata.create_all(store.db)
 bootstrap.init()
 
 
-@app.middleware("http")
-async def prefix(request, call_next):
-    request.scope["path"] = request.scope["path"].removeprefix("/pilot")
-    return await call_next(request)
+neon_identity.install(app)

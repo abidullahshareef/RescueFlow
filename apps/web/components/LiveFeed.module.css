@@ -62,3 +62,24 @@
     grid-column: 1/-1;
   }
 }
+.row {
+  align-items: center;
+}
+.row button {
+  padding: 5px 0;
+  border: 0;
+  min-width: 0;
+  max-width: 100%;
+  text-align: left;
+  flex-wrap: nowrap;
+}
+.row button:hover {
+  color: var(--chart-confirmed);
+}
+.row button svg {
+  width: 14px;
+}
+.row code {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}

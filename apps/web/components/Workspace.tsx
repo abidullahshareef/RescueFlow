@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { apiRoot } from "./ui";
 import LiveFeed from "./LiveFeed";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Command } from "cmdk";
 import { Toast } from "radix-ui";
 import {
@@ -35,7 +35,17 @@ import {
   useApp,
   useData,
 } from "./ui";
-import type { Role, Shipment, User } from "./types";
+import Welcome from "./Welcome";
+import {
+  Bot,
+  ChartColumn,
+  ScrollText,
+  Eye,
+  EyeOff,
+  UserPlus,
+  LogIn,
+} from "lucide-react";
+import type { Shipment, User } from "./types";
 import { Desk, Shipments } from "./Desk";
 import { Agents, Analytics, AuditLog, Settings } from "./Operations";
 import { Inbox, Customer } from "./Chat";
@@ -55,96 +65,122 @@ const links = [
   ["/settings/brands", "Brand settings"],
   ["/audit", "Audit log"],
 ];
-const openDemo = async () => api<User>("/demo", { role: "admin" });
 let boot: Promise<{ demo: boolean; user: User | null }> | undefined;
 function Session({
-  demo,
   done,
+  demo,
 }: {
-  demo: boolean;
   done: (user: User) => void;
+  demo: boolean;
 }) {
-  const [error, err] = useState(""),
-    [busy, set] = useState("");
-  async function login(body: object, role?: Role) {
-    set(role || "login");
-    err("");
-    try {
-      const u = await api<User>(role ? "/demo" : "/login", body);
-      sessionStorage.removeItem("signed-out");
-      done(u);
-    } catch (e) {
-      err(problem(e));
-    } finally {
-      set("");
-    }
-  }
+  const hosted = process.env.NEXT_PUBLIC_RF_BUNDLED === "1";
+  const create = useSearchParams().get("create") === "1" && hosted;
+  const [show, toggle] = useState(false),
+    [busy, set] = useState(false),
+    [error, err] = useState("");
   return (
-    <div className="login-screen">
+    <main className="login-screen">
       <header className="flex-between">
-        <span className="word">
+        <Link href="/" className="word">
           <Mark />
           RescueFlow
-        </span>
+        </Link>
         <ThemeSwitch />
       </header>
       <section className="paper">
         <p className="eyebrow">Delivery operations</p>
-        <h1>{demo ? "Demo workspace" : "Sign in"}</h1>
-        {demo ? (
-          <>
-            <p>
-              Explore a local workspace with simulated shipments and carrier
-              actions.
-            </p>
-            {(["admin", "operator", "viewer"] as Role[]).map((role) => (
-              <Action
-                key={role}
-                className={role === "admin" ? "primary" : ""}
-                disabled={!!busy}
-                busy={busy === role}
-                onClick={() => login({ role }, role)}
-              >
-                Continue as {role}
-                <ArrowRight />
-              </Action>
-            ))}
-          </>
-        ) : (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void login(Object.fromEntries(new FormData(e.currentTarget)));
-            }}
-            className="fields"
-          >
-            <label>
-              Work email
-              <input
-                required
-                name="email"
-                type="email"
-                autoComplete="username"
-              />
-            </label>
-            <label>
-              Password
-              <input
-                required
-                name="password"
-                type="password"
-                autoComplete="current-password"
-              />
-            </label>
-            <Action busy={!!busy} className="primary">
-              Sign in
-              <ArrowRight />
-            </Action>
-          </form>
+        <h1>{create ? "Create account" : "Sign in"}</h1>
+        {hosted && (
+          <p>Operator access to a shared workspace with synthetic shipments.</p>
         )}
-        {error && <Failure message={error} />}
+        <form
+          className="fields"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const data = Object.fromEntries(new FormData(e.currentTarget));
+            set(true);
+            err("");
+            try {
+              const u = await api<User>(
+                hosted
+                  ? "/account/" + (create ? "sign-up" : "sign-in")
+                  : demo
+                    ? "/demo"
+                    : "/login",
+                hosted
+                  ? { name: "Operator", ...data }
+                  : demo
+                    ? { role: "operator" }
+                    : data,
+              );
+              done(u);
+            } catch (e) {
+              err(problem(e));
+            } finally {
+              set(false);
+            }
+          }}
+        >
+          {create && (
+            <label>
+              Full name
+              <input name="name" required maxLength={60} autoComplete="name" />
+            </label>
+          )}
+          {(hosted || !demo) && (
+            <>
+              <label>
+                Email address
+                <input
+                  required
+                  name="email"
+                  type="email"
+                  autoComplete="username"
+                />
+              </label>
+              <label>
+                Password
+                <input
+                  required
+                  name="password"
+                  minLength={8}
+                  maxLength={128}
+                  type={show ? "text" : "password"}
+                  autoComplete={create ? "new-password" : "current-password"}
+                  placeholder={create ? "At least 8 characters" : ""}
+                />
+              </label>
+              <button
+                type="button"
+                className="switcher"
+                onClick={() => toggle(!show)}
+              >
+                {show ? <EyeOff /> : <Eye />}
+                {show ? "Hide" : "Show"} password
+              </button>
+            </>
+          )}
+          {error && <Failure message={error} />}
+          <Action type="submit" busy={busy} className="primary">
+            {create ? <UserPlus /> : <LogIn />}
+            {create
+              ? "Create account"
+              : demo && !hosted
+                ? "Open local workspace"
+                : "Sign in"}
+          </Action>
+        </form>
+        {hosted && (
+          <Link
+            className="switcher"
+            href={create ? "/login" : "/login?create=1"}
+          >
+            {create ? "Already registered? Sign in" : "Create an account"}{" "}
+            <ArrowRight />
+          </Link>
+        )}
       </section>
-    </div>
+    </main>
   );
 }
 function Finder({ close }: { close: () => void }) {
@@ -225,23 +261,16 @@ function Header({ logout }: { logout: () => void }) {
     window.addEventListener("resize", position);
     return () => window.removeEventListener("resize", position);
   }, [path]);
-  useEffect(() => {
-    function key(e: KeyboardEvent) {
-      if (
-        (e.ctrlKey || e.metaKey) &&
-        e.key.toLowerCase() === "k" &&
-        !e.isComposing &&
-        !document.querySelector("[role=dialog]") &&
-        !(e.target as HTMLElement)?.closest("input,textarea,[contenteditable]")
-      ) {
-        e.preventDefault();
-        open("search");
-      }
-    }
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, []);
   function link([url, l]: string[]) {
+    const Icon = [
+      LayoutDashboard,
+      Layers,
+      InboxIcon,
+      Bot,
+      ChartColumn,
+      Settings2,
+      ScrollText,
+    ][links.findIndex(([href]) => href === url)];
     return (
       <Link
         key={url}
@@ -253,6 +282,7 @@ function Header({ logout }: { logout: () => void }) {
             : undefined
         }
       >
+        <Icon />
         {l}
       </Link>
     );
@@ -270,11 +300,15 @@ function Header({ logout }: { logout: () => void }) {
             {links.slice(0, 5).map(link)}
           </nav>
           <div className="tools">
-            <button className="lookup" onClick={() => open("search")}>
+            <button
+              aria-label="Search"
+              className="lookup"
+              onClick={() => open("search")}
+            >
               <Search />
-              Search <kbd>⌘ K</kbd>
+              Search
             </button>
-            {user?.demo && <span className="demo">Demo</span>}
+
             <ThemeSwitch />
             <button
               aria-label="Settings and audit"
@@ -362,7 +396,8 @@ function Header({ logout }: { logout: () => void }) {
   );
 }
 function Pages({ path }: { path: string }) {
-  if (path === "/" || path === "/dashboard") return <Desk />;
+  if (path === "/" || path === "/login" || path === "/dashboard")
+    return <Desk />;
   if (path === "/shipments" || path.startsWith("/shipments/"))
     return <Shipments awb={decodeURIComponent(path.slice(11))} />;
   if (path === "/conversations") return <Inbox />;
@@ -378,6 +413,7 @@ function Pages({ path }: { path: string }) {
   );
 }
 export default function Workspace() {
+  const router = useRouter();
   // The prerendered catch-all route has no knowledge of the visiting customer URL.
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
@@ -424,12 +460,7 @@ export default function Workspace() {
   useEffect(() => {
     if (customer) return;
     let live = true;
-    boot ??= api<{ demo: boolean; user: User | null }>("/config").then(
-      async (c) =>
-        c.demo && !c.user && !sessionStorage.getItem("signed-out")
-          ? { ...c, user: await openDemo() }
-          : c,
-    );
+    boot ??= api<{ demo: boolean; user: User | null }>("/config");
     boot
       .then((c) => {
         if (live) setSession(c);
@@ -472,12 +503,13 @@ export default function Workspace() {
     if (!leavePolicy()) return;
     try {
       await api("/logout", {});
-      sessionStorage.setItem("signed-out", "1");
+      router.replace("/login");
       setSession((s) => s && { ...s, user: null });
     } catch (e) {
       toast(problem(e), true);
     }
   }
+  if (path === "/") return <Welcome signed={!!user} />;
   if (!mounted)
     return (
       <main className="page">
@@ -504,7 +536,11 @@ export default function Workspace() {
         ) : !user ? (
           <Session
             demo={session.demo}
-            done={(u) => setSession({ ...session, user: u })}
+            key={path}
+            done={(u) => {
+              setSession({ ...session, user: u });
+              if (path === "/login") router.replace("/dashboard");
+            }}
           />
         ) : (
           <>

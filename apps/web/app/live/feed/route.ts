@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { unstable_cache } from "next/cache";
 
 const base = "https://d2fx6o52qv8n2b.cloudfront.net/v1/";
@@ -122,6 +123,27 @@ export async function POST(req: Request) {
     !/^[-a-f0-9]{36}$/.test(id)
   )
     return json({}, 403);
+  if (process.env.NEXT_PUBLIC_RF_BUNDLED === "1") {
+    const token = (await cookies()).get("__Host-rf")?.value;
+    if (!token) return json({}, 401);
+    try {
+      const r = await fetch(
+        "https://ep-spring-forest-br4bhk1k.neonauth.c-6.ap-southeast-1.aws.neon.tech/neondb/auth/get-session",
+        {
+          headers: {
+            cookie:
+              "__Secure-neon-auth.session_token=" + encodeURIComponent(token),
+          },
+          redirect: "error",
+          cache: "no-store",
+          signal: AbortSignal.timeout(10000),
+        },
+      );
+      if (!r.ok || !(await r.json())?.user) return json({}, 401);
+    } catch {
+      return json({}, 503);
+    }
+  }
   if (Date.now() < nextWrite) return json({}, 429);
   nextWrite = Date.now() + 15000;
   try {

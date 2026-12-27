@@ -6,7 +6,7 @@ async function demo(page: Page, role = "admin") {
   expect(r.status()).toBe(200);
   expect(await r.json()).toMatchObject({ demo: true, role });
 }
-test("desk, inspection, theme persistence, keyboard search and logout", async ({
+test("desk, inspection, theme persistence, search and logout", async ({
   page,
 }) => {
   await demo(page);
@@ -30,7 +30,7 @@ test("desk, inspection, theme persistence, keyboard search and logout", async ({
     "aria-pressed",
     "true",
   );
-  await page.keyboard.press("Control+k");
+  await page.locator(".lookup").click();
   await page
     .getByRole("combobox", { name: "Search workspace" })
     .fill("DLV82740193");
@@ -43,12 +43,8 @@ test("desk, inspection, theme persistence, keyboard search and logout", async ({
   ).toBeVisible();
   await page.getByLabel("Account and navigation").click();
   await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Demo workspace" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Continue as viewer" }).click();
-  // Wait for the viewer session before a new document can cancel the login.
-  await expect(page.getByLabel("Account and navigation")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await demo(page, "viewer");
   await page.goto("/settings/brands");
   await expect(
     page.locator("details").first().getByRole("combobox"),
@@ -270,6 +266,11 @@ test("a sleeping API recovers before the first login", async ({ page }) => {
     if (req.url().endsWith("/api/v1/demo")) logins++;
   });
   await page.goto("/dashboard");
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible({
+    timeout: 15000,
+  });
+  expect(logins).toBe(0);
+  await page.getByRole("button", { name: "Open local workspace" }).click();
   await expect(page.locator(".metric strong")).toBeVisible({ timeout: 15000 });
   expect(reads).toBe(2);
   expect(logins).toBe(1);

@@ -1,6 +1,14 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
-import { RefreshCw, Plus } from "lucide-react";
+import {
+  RefreshCw,
+  Plus,
+  Copy,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  LogIn,
+} from "lucide-react";
 import styles from "./LiveFeed.module.css";
 type Feed = {
   total: number;
@@ -16,7 +24,10 @@ type Feed = {
 };
 const time = (d: number | string) =>
   new Date(d).toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata" });
-export default function LiveFeed() {
+export default function LiveFeed({
+  canCreate = false,
+}: { canCreate?: boolean } = {}) {
+  const [copied, copy] = useState("");
   const [data, set] = useState<Feed>(),
     [busy, working] = useState(false),
     [err, error] = useState(""),
@@ -77,10 +88,16 @@ export default function LiveFeed() {
             <RefreshCw size={15} />
             Refresh
           </button>
-          <button disabled={busy} onClick={() => sync(true)}>
-            <Plus size={16} />
-            Create test failure
-          </button>
+          {canCreate ? (
+            <button disabled={busy} onClick={() => sync(true)}>
+              <Plus size={16} />
+              Create test failure
+            </button>
+          ) : (
+            <a className="btn" href="/login">
+              <LogIn /> Sign in
+            </a>
+          )}
         </div>
       </header>
       <p role="status">
@@ -103,7 +120,21 @@ export default function LiveFeed() {
       {data?.rows.slice(0, more ? 10 : 3).map((r) => (
         <div className={styles.row} key={r.awb}>
           <b>{r.brand}</b>
-          <code>{r.awb}</code>
+          <button
+            aria-label={"Copy tracking number " + r.awb}
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(r.awb);
+                copy(r.awb);
+                setTimeout(() => copy(""), 1800);
+              } catch {
+                error("Select and copy the tracking number manually.");
+              }
+            }}
+          >
+            <code>{r.awb}</code>
+            {copied === r.awb ? <Check /> : <Copy />}
+          </button>
           <span>{r.reason_code.toLowerCase().replaceAll("_", " ")}</span>
           <span>
             {r.payment_mode} · Attempt {r.attempt_no}
@@ -120,6 +151,7 @@ export default function LiveFeed() {
       ))}
       {data && data.rows.length > 3 && (
         <button onClick={() => expand(!more)}>
+          {more ? <ChevronUp /> : <ChevronDown />}
           {more ? "Show fewer" : "Show latest " + data.rows.length}
         </button>
       )}

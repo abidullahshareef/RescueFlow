@@ -1011,7 +1011,7 @@ function CustomerThread({ id }: { id: string }) {
             <b>Dellivery</b>
             <span>{copy.support}</span>
           </div>
-          {config.data?.demo && <small>Demo</small>}
+          {config.data?.demo && <small>Sandbox</small>}
           {d && !closed && (
             <label className="chat-lang">
               <Languages />

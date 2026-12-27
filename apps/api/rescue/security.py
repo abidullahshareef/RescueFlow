@@ -84,6 +84,14 @@ def token_id(request):
 
 
 def current(s, request, roles=None, optional=False):
+    if hasattr(request.state, "neon_user"):
+        uid = request.state.neon_user
+        user = s.scalar(query(User).filter_by(id=uid, active=True)) if uid else None
+        if not user and not optional:
+            raise HTTPException(401, "Sign in to continue")
+        if user and roles and user.role not in roles:
+            raise HTTPException(403, "Your role cannot perform this action")
+        return user
     auth = s.scalar(query(Login).filter_by(id=token_id(request)))
     user = None
     if auth and auth.expires > now() and auth.seen > now() - 1800:

@@ -357,9 +357,9 @@ export function Desk() {
       </div>
       {process.env.NEXT_PUBLIC_RF_SANDBOX === "1" && (
         <>
-          <LiveFeed />
+          <LiveFeed canCreate />
           <p className="eyebrow">
-            Simulation · Separate local recovery metrics
+            Simulation · Recovery metrics
           </p>
         </>
       )}
@@ -914,7 +914,7 @@ function Inspector({ awb, close }: { awb: string; close: () => void }) {
             </Link>
             {user?.demo && (
               <Link className="btn" href={"/customer/" + d.conversation_id}>
-                Customer demo
+                Customer view
                 <ArrowRight />
               </Link>
             )}
