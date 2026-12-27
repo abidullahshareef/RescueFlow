@@ -258,3 +258,19 @@ test("live policy changes cannot overwrite a pending edit", async ({
   await policy.getByRole("button", { name: "Discard edits" }).click();
   await expect(tone).toHaveValue(original.tone);
 });
+
+test("a sleeping API recovers before the first login", async ({ page }) => {
+  let reads = 0;
+  let logins = 0;
+  await page.route("**/api/v1/config", async (route) => {
+    if (++reads === 1) return route.fulfill({ status: 503, body: "Starting" });
+    await route.continue();
+  });
+  page.on("request", (req) => {
+    if (req.url().endsWith("/api/v1/demo")) logins++;
+  });
+  await page.goto("/dashboard");
+  await expect(page.locator(".metric strong")).toBeVisible({ timeout: 15000 });
+  expect(reads).toBe(2);
+  expect(logins).toBe(1);
+});

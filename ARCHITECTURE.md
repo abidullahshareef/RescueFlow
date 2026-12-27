@@ -33,6 +33,10 @@ The pilot has **no active connection to a carrier**. Its [transport primitives](
 | Access | Selectable demo roles and synthetic customer links | Password sessions, one-use invitations and a required HTTPS origin for browser writes |
 | Confirmation | Durable synthetic ledger | Missing integration leads to a failed operation and review for an unsuppressed case |
 
+### Sleeping services
+
+The [free pilot](docs/DEPLOYMENT.md#1-free-hosting-for-a-personal-pilot) uses the same Next.js frontend on Vercel with one Render API and an external Neon database. The host runs migrations and provisions a first admin only for an empty tenant. The API wakes an in-process worker at startup and after successful application requests. An idle host can delay reminders and reconciliation. Queued operations, encrypted conversations and credentials persist in PostgreSQL. Liveness checks avoid querying storage. Readiness checks explicitly test it.
+
 ## Follow a reschedule
 
 A customer who missed a delivery asks for tomorrow afternoon. The engine resolves relative dates in India Standard Time. A choice creates a time-limited proposal. The customer's explicit confirmation is a second turn.

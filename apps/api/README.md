@@ -2,6 +2,8 @@
 
 This pilot runs as a FastAPI service with a durable SQL worker. Carrier effects in the demo are **simulated**. Use only synthetic data. No live TMS connector, production identity provider or outbound notification service has been verified.
 
+For a [free personal deployment](../../docs/DEPLOYMENT.md#1-free-hosting-for-a-personal-pilot), use `python -m rescue.hosted` with private-mode settings and a direct TLS PostgreSQL connection. The process runs Alembic and provisions the first account without a shell. The Docker image runs on the provider's `PORT`.
+
 ## Local startup
 
 From `apps/api` with Python 3.12 or 3.13 and uv, run
@@ -26,6 +28,8 @@ A local test case is `DLV82740274`. Use the case's customer link, choose Resched
 | RESCUE_SECRET | High-entropy secret of at least 32 characters. Required except for SQLite demo. Changing this without a data migration makes encrypted fields unreadable. |
 | RESCUE_TENANT | One trusted deployment scope. Defaults to default. Demo and live identifiers use separate prefixes. Use a separate database per customer or environment. |
 | RESCUE_ORIGIN | Exact public web origin including scheme and port. Required for browser mutations outside demo. Serve private mode over HTTPS for Secure cookies. |
+| RESCUE_WORKER | Default embedded polling, `external` for a separate worker, or `on_demand` to process pending work at startup and after successful requests. Use the last option only when delayed reminders are acceptable. |
+| RESCUE_ADMIN_EMAIL and RESCUE_ADMIN_PASSWORD | Only for the first start of `rescue.hosted` on an empty tenant. Remove both after sign-in. Keep the permanent encryption secret. |
 | REDIS_URL | Optional shared rate counters. Without it, rate counters are per process. Use a trusted proxy enforcing additional user and IP limits. |
 | ENABLE_EVAL | Off by default. Explicitly true on an isolated private deployment exposes the two evaluation schemas. Calls fail closed with 503 until the external adapter is verified. |
 

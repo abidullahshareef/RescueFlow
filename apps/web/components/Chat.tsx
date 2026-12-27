@@ -43,6 +43,7 @@ import {
   human,
   Mark,
   problem,
+  Connecting,
   Skeleton,
   stamp,
   Status,
@@ -902,12 +903,16 @@ export function Customer({ id }: { id: string }) {
         "",
         window.location.pathname,
       );
-      exchange.current = api<{ conversation_id: string }>("/customer/session", {
-        token: fragment.get("token"),
-      }).then(
-        (result) => result.conversation_id === id,
-        () => false,
-      );
+      exchange.current = api("/config")
+        .then(() =>
+          api<{ conversation_id: string }>("/customer/session", {
+            token: fragment.get("token"),
+          }),
+        )
+        .then(
+          (result) => result.conversation_id === id,
+          () => false,
+        );
     }
     let active = true;
     void exchange.current.then((allowed) => {
@@ -921,7 +926,7 @@ export function Customer({ id }: { id: string }) {
     return (
       <main className="customer-content">
         {access === "pending" ? (
-          <Skeleton />
+          <Connecting />
         ) : (
           <Failure message="We couldn’t verify this invitation. Request a new private link." />
         )}

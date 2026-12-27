@@ -21,10 +21,14 @@ from .store import DEMO, SCOPE, Brand, Case, Login, Tenant, User, audit, iso, qu
 async def lifespan(app):
     bootstrap.init()
     task = None
-    if os.getenv("RESCUE_WORKER") != "external":
+    mode = os.getenv("RESCUE_WORKER")
+    app.state.wake = asyncio.Event() if mode == "on_demand" else None
+    if mode != "external":
         from .worker import run
 
-        task = asyncio.create_task(run())
+        if app.state.wake:
+            app.state.wake.set()
+        task = asyncio.create_task(run(app.state.wake))
     try:
         yield
     finally:
@@ -81,6 +85,9 @@ async def security(request: Request, call_next):
         ):
             return JSONResponse({"detail": "Expected JSON"}, 415)
     result = await call_next(request)
+    wake = getattr(request.app.state, "wake", None)
+    if wake and request.url.path.startswith("/api/v1/") and result.status_code < 300:
+        wake.set()
     result.headers["Cache-Control"] = "no-store, no-transform"
     return result
 

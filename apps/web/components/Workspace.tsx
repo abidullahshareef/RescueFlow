@@ -23,6 +23,7 @@ import {
   api,
   AppContext,
   BrandIcon,
+  Connecting,
   Dialog,
   Failure,
   Mark,
@@ -444,15 +445,23 @@ export default function Workspace() {
   }, [customer]);
   useEffect(() => {
     if (!user || customer) return;
-    const stream = new EventSource("/api/v1/events");
-    stream.onmessage = invalidate;
+    let stream: EventSource | undefined;
     const sync = () => {
-      if (!document.hidden) invalidate();
+      if (document.hidden) {
+        stream?.close();
+        stream = undefined;
+      } else if (!stream) {
+        stream = new EventSource("/api/v1/events");
+        stream.onmessage = invalidate;
+      }
     };
-    const poll = setInterval(sync, 30000);
+    sync();
+    const poll = setInterval(() => {
+      if (!document.hidden) invalidate();
+    }, 30000);
     document.addEventListener("visibilitychange", sync);
     return () => {
-      stream.close();
+      stream?.close();
       clearInterval(poll);
       document.removeEventListener("visibilitychange", sync);
     };
@@ -485,7 +494,7 @@ export default function Workspace() {
           <Failure message={error} retry={() => location.reload()} />
         ) : !session ? (
           <main className="page">
-            <Skeleton />
+            <Connecting />
           </main>
         ) : !user ? (
           <Session

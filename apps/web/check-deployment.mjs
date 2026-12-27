@@ -7,10 +7,12 @@ const web = new URL(
 );
 let target = web;
 if (direct) {
-  assert(
-    process.env.API_ORIGIN,
-    "Set API_ORIGIN to the FastAPI HTTPS origin in Vercel settings",
-  );
+  if (!process.env.API_ORIGIN) {
+    console.error(
+      "Set API_ORIGIN in Vercel to your running FastAPI HTTPS origin. See docs/DEPLOYMENT.md for free hosting setup.",
+    );
+    process.exit(1);
+  }
   await import("./next.config.mjs");
   target = new URL(process.env.API_ORIGIN);
   assert.notEqual(
@@ -21,11 +23,24 @@ if (direct) {
 }
 
 async function probe(path, status, init) {
-  const response = await fetch(new URL(path, target), {
-    redirect: "manual",
-    signal: AbortSignal.timeout(12000),
-    ...init,
-  });
+  const firstRead = path === "/health/ready" || path === "/api/v1/config";
+  const deadline = Date.now() + (firstRead ? 105000 : 12000);
+  let response;
+  for (let attempt = 0; ; attempt++) {
+    response = await fetch(new URL(path, target), {
+      redirect: "manual",
+      signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())),
+      ...init,
+    });
+    const waking =
+      [502, 503, 504].includes(response.status) ||
+      (response.ok &&
+        response.headers.get("content-type")?.includes("text/html"));
+    const delay = Math.min(15000, 4000 * (attempt + 1));
+    if (!firstRead || !waking || Date.now() + delay >= deadline) break;
+    await response.body?.cancel();
+    await new Promise((resolve) => setTimeout(resolve, delay));
+  }
   assert.equal(
     response.status,
     status,

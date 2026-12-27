@@ -18,17 +18,28 @@ The [optional Compose override](../compose.build-ca.yaml) uses a BuildKit secret
 
 The [Vercel project](https://vercel.com/mas-5067/rescueflow) builds the web app. Its GitHub status is separate from the GitHub Actions test matrix. A failed Vercel build leaves the last successful version on the production domain. The web build cannot start the persistent API, run migrations or create a staff password.
 
-### 1. Bring up the API first
+### 1. Free hosting for a personal pilot
 
-If a service already exists, confirm it runs the current [API image](../apps/api/Dockerfile) and use its HTTPS origin. A new private pilot can use the optional [Render Blueprint](../render.yaml). In Render, create a Blueprint from this repository and review the **paid** web and database plans before applying. The file uses a single always-on API, an embedded worker, PostgreSQL 17, a generated encryption secret and an Alembic pre-deploy step. Keep the generated secret for database restores. Do not enable public demo mode.
+Use an individual non-commercial project on [Vercel Hobby](https://vercel.com/docs/plans/hobby), [Render Free](https://render.com/docs/free) and [Neon Free](https://neon.com/pricing). Verify that all three show a zero-cost plan before continuing. Do not accept paid upgrades, overages or add-ons. Free services have usage caps and can be suspended. Provider terms and availability can change. This setup does not guarantee continuous service or delivery deadlines.
 
-For another host, build from the repository root with `apps/api/Dockerfile`, expose port 8100 via HTTPS and use the same environment values as the blueprint. Set `DATABASE_URL` to persistent PostgreSQL, `RESCUE_SECRET` to a long random secret and `RESCUE_ORIGIN` to the exact public **web** origin. Run `alembic upgrade head` before startup. Use shared Redis rate limits and trusted client IP forwarding before scaling beyond one instance. The single-instance blueprint uses process-local rate counters.
+1. **Create storage.** In [Neon](https://console.neon.tech/), create an empty Free PostgreSQL project. Choose **Connect**, turn connection pooling off, and copy the complete direct connection string with `sslmode=require`. Keep the password and any channel binding option intact. Copy only the URL, without `psql` or shell quotes. Treat it as a password.
+2. **Run the API.** Open [Deploy RescueFlow on Render](https://render.com/deploy?repo=https://github.com/abidullahshareef/RescueFlow) or select **New → Blueprint** in the [Render dashboard](https://dashboard.render.com/). Choose `abidullahshareef/RescueFlow`, branch `main`, file `render.yaml`. Review the proposed resources. Expect **one Free web service** and no Render database, disk, worker or paid plan. If an earlier paid blueprint already exists, back up the data and review the existing resources first. This file does not cancel existing subscriptions.
+3. **Fill in the three private settings below on Render.** Apply the blueprint. The service runs migrations at startup, creates the first admin and a Pilot brand with carrier actions disabled, and starts FastAPI. It automatically generates `RESCUE_SECRET`. Save that secret securely for database restores. Replacing it breaks access to encrypted records.
+4. **Verify the API.** When Render shows Live, copy its public HTTPS address. Open that address with `/health/ready` appended. Expect `{"status":"ready","demo":false}`. If the database is asleep, allow time for startup. A database URL must never be used as the Vercel API address.
+5. **Connect the frontend.** In [Vercel environment variables](https://vercel.com/mas-5067/rescueflow/settings/environment-variables), add `API_ORIGIN` for **Production**. Paste only the Render HTTPS address without `/health/ready`, `/api` or credentials. Save, then redeploy the latest **main** commit from [Deployments](https://vercel.com/mas-5067/rescueflow/deployments). Sign in at [RescueFlow](https://rescueflow-theta.vercel.app/dashboard). An empty desk is expected until a case is created.
+6. **Remove the setup credentials.** Once sign-in works, remove `RESCUE_ADMIN_PASSWORD` and `RESCUE_ADMIN_EMAIL` from the Render environment. Keep `DATABASE_URL`, `RESCUE_SECRET` and the other runtime settings. Existing accounts and passwords survive redeploys. These settings cannot reset an existing account.
 
-Check `/health/ready` on the API host for HTTP 200 with `{"status":"ready","demo":false}`. From the service shell, create the first account once. Substitute the admin's work email, name and brand. The command prompts for a password.
+| Render setting | Value |
+|---|---|
+| `DATABASE_URL` | Direct Neon connection string from step 1 |
+| `RESCUE_ADMIN_EMAIL` | Email address for the first administrator |
+| `RESCUE_ADMIN_PASSWORD` | Unique password of 14–512 characters. Save it in your password manager. |
 
-```bash
-python -m rescue.bootstrap admin@example.org "Pilot admin" admin --brand Pilot
-```
+The [blueprint](../render.yaml) uses a single API process with in-memory rate counters and an on-demand worker. Service startup and successful application requests wake the worker to drain due work. Health checks do not wake it. Reminders and operation recovery can be late while the service is idle. The first visit may take a minute. Close inactive tabs to conserve the free quota. There are no artificial keep-alive jobs. No paid model or messaging provider is needed for the private pilot.
+
+**Local check.** Run `bash scripts/check-free.sh` with Docker and OpenSSL to exercise the [startup command](../apps/api/rescue/hosted.py) with a disposable TLS PostgreSQL instance, a 512 MB container, an idle interval and a restart without setup credentials. The script removes its test resources. It does not contact a cloud deployment.
+
+For another host, build the [API image](../apps/api/Dockerfile) from the repository root, set the exact browser origin in `RESCUE_ORIGIN` and supply persistent storage. See [API configuration](../apps/api/README.md) for manual account creation and [private staging](#private-staging) for the always-on Compose option.
 
 ### 2. Configure the existing Vercel project
 
@@ -42,7 +53,7 @@ python -m rescue.bootstrap admin@example.org "Pilot admin" admin --brand Pilot
 | Production environment | `API_ORIGIN` is the HTTPS origin of the API without a path, credentials or `/api` suffix. Set `RESCUE_WEB_ORIGIN` only to override the default `https://rescueflow-theta.vercel.app` for the probe. |
 | System variables | Expose Vercel's system environment variables for the Git revision header. Keep database credentials and encryption keys on the API service only. |
 
-Redeploy the latest `main` commit after changing settings. Subsequent pushes trigger Vercel through its Git integration. The optional Render service is configured to follow `main` after checks pass. For the initial setup, deploy the API before the web build. For API contract changes, deploy backward-compatible endpoints before switching clients. Give previews a separate database and API with matching web origin. Never grant arbitrary preview domains production write access.
+Redeploy the latest `main` commit after changing settings. Subsequent pushes trigger Vercel through its Git integration. Render follows commits on `main` independently, so a missing Vercel setting cannot prevent API startup. Run CI on pull requests before merging. For the initial setup, deploy the API before the web build. For API contract changes, deploy backward-compatible endpoints before switching clients. Give previews a separate database and API with matching web origin. Never grant arbitrary preview domains production write access.
 
 #### Diagnosing a failed build
 

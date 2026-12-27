@@ -108,6 +108,9 @@ def claim():
                     message(s, c, "agent", text)
                     audit(s, c, "Reminder posted", "One reminder allowance consumed")
             s.delete(timer)
+        if len(reminders) == 10:
+            # The next batch may also be overdue after a sleeping host resumes.
+            return MORE_REMINDERS
 
 
 def demo_dispatch(op_id, lease):
@@ -170,8 +173,13 @@ def reconcile(op_id, lease):
             apply(s, c, b, engine.receipt(context(c, b), decrypt(effect.payload)))
 
 
+MORE_REMINDERS = object()
+
+
 def tick():
     item = claim()
+    if item is MORE_REMINDERS:
+        return True
     if item:
         op_id, lease, uncertain = item
         if DEMO and not uncertain:
@@ -180,15 +188,21 @@ def tick():
     return bool(item)
 
 
-async def run():
+async def run(wake: asyncio.Event | None = None):
     while True:
+        if wake is not None:
+            await wake.wait()
+            wake.clear()
         try:
-            if await asyncio.to_thread(tick):
-                continue
+            while await asyncio.to_thread(tick):
+                pass
+            # Free hosts sleep. A health probe must not keep PostgreSQL awake.
             await asyncio.sleep(0.5)
         except Exception as exc:  # noqa: BLE001 -- the worker must keep running after individual failures
             logging.getLogger(__name__).error("Worker cycle failed (%s). Retrying.", type(exc).__name__)
             await asyncio.sleep(5)
+            if wake is not None:
+                wake.set()
 
 
 if __name__ == "__main__":

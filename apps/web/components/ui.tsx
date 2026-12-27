@@ -31,20 +31,73 @@ export function useApp() {
   return useContext(AppContext);
 }
 
+// Only the initial read may retry when a sleeping API is starting.
+// Never replay a password, one-use invitation or customer action.
+async function readSession() {
+  for (let i = 0; ; i++) {
+    try {
+      const response = await fetch("/api/v1/config", {
+        credentials: "same-origin",
+        cache: "no-store",
+        signal: AbortSignal.timeout(30000),
+      });
+      const waking =
+        [502, 503, 504].includes(response.status) ||
+        (response.ok &&
+          response.headers.get("content-type")?.includes("text/html"));
+      if (!waking || i === 3) return response;
+      await response.body?.cancel();
+    } catch (error) {
+      if (
+        i === 3 ||
+        !(
+          error instanceof TypeError ||
+          (error instanceof DOMException && error.name === "TimeoutError")
+        )
+      )
+        throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2000 * (i + 1)));
+  }
+}
+
+export function Connecting() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), 3500);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <>
+      {slow && (
+        <p role="status">
+          Connecting to RescueFlow. The first visit after a break can take a
+          minute.
+        </p>
+      )}
+      <Skeleton />
+    </>
+  );
+}
+
 export async function api<T>(
   path: string,
   body?: unknown,
   method?: string,
   signal?: AbortSignal,
 ): Promise<T> {
-  const res = await fetch("/api/v1" + path, {
-    method: method ?? (body !== undefined ? "POST" : "GET"),
-    cache: "no-store",
-    credentials: "same-origin",
-    headers: body === undefined ? {} : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    signal: signal ?? AbortSignal.timeout(30000),
-  });
+  const res =
+    path === "/config" && !method && body === undefined && !signal
+      ? await readSession()
+      : await fetch("/api/v1" + path, {
+          method: method ?? (body !== undefined ? "POST" : "GET"),
+          cache: "no-store",
+          credentials: "same-origin",
+          headers:
+            body === undefined ? {} : { "Content-Type": "application/json" },
+          body: body === undefined ? undefined : JSON.stringify(body),
+          signal: signal ?? AbortSignal.timeout(30000),
+        });
   const result = await res.json().catch(() => null);
   if (!res.ok) {
     if (

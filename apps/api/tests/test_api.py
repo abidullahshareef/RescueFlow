@@ -257,3 +257,26 @@ def test_staff_password_and_expiration(client):
         login = s.scalar(store.query(store.Login))
         login.expires = 0
     assert client.get("me").status_code == 401
+
+
+def test_wake_processes_all_overdue_reminder_batches(client):
+    with store.session(True) as s:
+        brand = s.scalar(store.query(store.Brand))
+        brand.reminder = True
+    for i in range(12):
+        event = {
+            "source_id": f"wake-{i}",
+            "awb": f"WAKE{i:04d}",
+            "language": "English",
+            "reason": "Customer unreachable",
+            "brand": "Orbit",
+        }
+        assert client.post("events/ndr", json=event).is_success
+    with store.session(True) as s:
+        reminders = s.scalars(store.query(store.Reminder)).all()
+        assert len(reminders) == 12
+        for reminder in reminders:
+            reminder.due = 0
+    assert worker.tick()
+    assert not worker.tick()
+    assert client.get("agents").json()["states"] == {"REMINDER_SENT": 12}

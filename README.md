@@ -121,6 +121,10 @@ For an address issue, try a fictional street, demo PIN `560001` and a landmark. 
 
 ## Deploy the private pilot
 
+[**Free hosting setup**](docs/DEPLOYMENT.md#1-free-hosting-for-a-personal-pilot) · [Neon Free](https://console.neon.tech/) · [Deploy the API on Render](https://render.com/deploy?repo=https://github.com/abidullahshareef/RescueFlow) · [Connect Vercel](https://vercel.com/mas-5067/rescueflow/settings/environment-variables)
+
+For personal, non-commercial use within provider limits, the blueprint requests a single Free web service. Bring a separate Neon Free database. The API can sleep, and queued work resumes on the next visit. Keep all credentials in the host's private settings.
+
 [Configure Vercel and FastAPI](docs/DEPLOYMENT.md#vercel-and-a-hosted-api) before sending traffic. Vercel uses the [Services configuration](vercel.json) at the repository root to build `apps/web` from `main`. It needs a separate private API with persistent storage. [Check the current deployment](https://vercel.com/mas-5067/rescueflow) and compare its revision to GitHub with `node apps/web/check-deployment.mjs "$(git rev-parse HEAD)"`. The GitHub badge above reports application tests only.
 
 ## Verify a change
