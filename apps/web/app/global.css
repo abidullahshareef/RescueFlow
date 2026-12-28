@@ -1303,7 +1303,7 @@ th:last-child {
   letter-spacing: -0.04em;
   font-weight: 520;
 }
-.block {
+:is(section, .two-col).block {
   margin: 36px 0;
 }
 .block h2 {
