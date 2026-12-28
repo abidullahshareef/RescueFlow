@@ -348,7 +348,7 @@ export function Story({ signed }: { signed: boolean }) {
                     title: "Confirm reattempt",
                     input: words[2],
                     state: "approval-requested",
-                    destructive: true,
+                    requireConsent: true,
                   },
                 ]}
                 onRespond={(_, ok) => {
@@ -438,6 +438,7 @@ export function Story({ signed }: { signed: boolean }) {
             <AIHandoff
               message="An operator can review the address."
               team="Recovery team"
+              waitHint="Choose an operator below"
               status={owner ? "joined" : "waiting"}
               position={1}
               agents={(owner ? [owner] : ["Mira", "Ravi"]).map((name) => ({

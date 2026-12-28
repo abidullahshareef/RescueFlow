@@ -317,9 +317,6 @@ function Breakdown({
                   {v} · {rate(v, total)}
                 </span>
               </div>
-              <span className="track">
-                <i key={v} style={{ width: (v / (total || 1)) * 100 + "%" }} />
-              </span>
             </div>
           ))
       ) : (

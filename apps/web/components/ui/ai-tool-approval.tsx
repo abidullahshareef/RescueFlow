@@ -57,6 +57,7 @@ export interface ToolCall {
   reason?: string;
   /** Destructive calls need a press and hold, and are never auto-approved. */
   destructive?: boolean;
+  requireConsent?: boolean;
   state: ToolCallState;
   /** Output lines, streamed while running and kept once done. */
   output?: string[];
@@ -165,7 +166,7 @@ function useDemoCalls(enabled: boolean) {
       if (!source) {
         return list;
       }
-      const auto = alwaysRef.current.has(source.tool) && !source.destructive;
+      const auto = alwaysRef.current.has(source.tool) && !source.destructive && !source.requireConsent;
       return [
         ...list,
         {
@@ -446,7 +447,7 @@ function ApprovalCard({
         </p>
       )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        {call.destructive ? (
+        {call.destructive || call.requireConsent ? (
           <span className="text-xs text-zinc-500 dark:text-zinc-400">
             Asks every time
           </span>
@@ -498,7 +499,7 @@ function ApprovalCard({
             onClick={() => onRespond(false, false)}
             type="button"
           >
-            Deny
+            {call.requireConsent ? "Change" : "Deny"}
           </button>
           {call.destructive ? (
             <HoldToAllow onConfirm={() => onRespond(true, false)} />
@@ -508,7 +509,7 @@ function ApprovalCard({
               onClick={() => onRespond(true, always)}
               type="button"
             >
-              Allow
+              {call.requireConsent ? "Confirm" : "Allow"}
             </button>
           )}
         </div>

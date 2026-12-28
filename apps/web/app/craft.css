@@ -1427,3 +1427,17 @@ input[name="awb"] {
     margin-right: 3px;
   }
 }
+.phone [data-call-id] h2 {
+  font: 600 16px/1.45 Geist, sans-serif;
+  letter-spacing: normal;
+  margin: 0;
+}
+.assignment-share {
+  flex: none;
+  min-height: 22px;
+  margin: 14px 0 24px;
+}
+.attention .assignment-share svg {
+  display: block;
+  height: 22px;
+}

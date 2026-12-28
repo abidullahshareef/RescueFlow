@@ -491,9 +491,11 @@ export function Desk() {
               </div>
             </dl>
             {count > 0 && (
-              <div title="Share awaiting assignment">
+              <div className="assignment-share" title="Share awaiting assignment">
                 <Gauge
                   orientation="linear"
+                  minWidth={0}
+                  linearHeight={22}
                   value={(100 * q.unassigned) / count}
                   totalNotches={45}
                   activeFill="var(--attention)"
