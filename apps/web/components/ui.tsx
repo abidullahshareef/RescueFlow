@@ -1,4 +1,5 @@
 "use client";
+import SwitchButton from "./ui/switch-button";
 import {
   createContext,
   useCallback,
@@ -211,13 +212,16 @@ export function ThemeSwitch() {
     };
   }, []);
   return (
-    <button
+    <SwitchButton
+      theme={dark ? "dark" : "light"}
+      showLabel={false}
       type="button"
       className="icon theme-switch"
       title={dark ? "Precision Light" : "Obsidian Dark"}
       aria-label="Dark mode"
       aria-pressed={dark}
       onClick={(e) => {
+        e.preventDefault();
         const root = document.documentElement;
         const next =
           (pendingTheme.current ?? root.dataset.theme) === "dark"
@@ -250,9 +254,7 @@ export function ThemeSwitch() {
         root.style.setProperty("--extent", Math.ceil(r) + "px");
         document.startViewTransition(apply);
       }}
-    >
-      {dark ? <Sun /> : <Moon />}
-    </button>
+    />
   );
 }
 

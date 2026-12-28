@@ -1,4 +1,8 @@
 "use client";
+import SplitText from "./ui/SplitText";
+import Magnet from "./ui/Magnet";
+import { BorderBeam } from "./ui/border-beam";
+import { Backdrop, Tabs } from "./Effects";
 import Link from "next/link";
 import { Courier, Pill, Story } from "./Craft";
 import { useEffect, useState } from "react";
@@ -64,26 +68,34 @@ export default function Welcome({ signed }: { signed: boolean }) {
         </div>
       </header>
       <div className="journey">
+        <Backdrop />
         <div className="intro">
           <p className="eyebrow">
             <Route /> Delivery recovery
           </p>
-          <h1>
-            Give every parcel
-            <br />a second chance.
-          </h1>
+          <SplitText
+            tag="h1"
+            text="Give every parcel a second chance."
+            splitType="words"
+            delay={65}
+            duration={0.72}
+            textAlign="left"
+            trigger="load"
+          />
           <p>
             See why deliveries failed, talk to customers and schedule the next
             attempt from one recovery desk.
           </p>
           <div className="welcome-actions">
-            <Link
-              className="btn primary magnet"
-              href={signed ? "/dashboard" : "/login?create=1"}
-            >
-              {signed ? "Open dashboard" : "Create account"}
-              <ArrowRight />
-            </Link>
+            <Magnet padding={100} tilt={6} exclusive>
+              <Link
+                className="btn primary"
+                href={signed ? "/dashboard" : "/login?create=1"}
+              >
+                {signed ? "Open dashboard" : "Create account"}
+                <ArrowRight />
+              </Link>
+            </Magnet>
             <Link className="btn" href="/live">
               <i className="pulse" /> View live feed
               <ArrowUpRight />
@@ -173,17 +185,19 @@ export default function Welcome({ signed }: { signed: boolean }) {
             </div>
             <p>{s.text}</p>
           </div>
+          <BorderBeam
+            size={165}
+            duration={8}
+            colorFrom="#cdf977"
+            colorTo="#6edbbb"
+          />
           <div className="stepper">
-            {steps.map((item, i) => (
-              <button
-                key={i}
-                onClick={() => set(i)}
-                aria-pressed={step === i}
-                aria-label={item.title}
-              >
-                {step === i && <Pill id="route" />}0{i + 1}
-              </button>
-            ))}
+            <Tabs
+              names={["01", "02", "03"]}
+              value={step}
+              onChange={set}
+              label="Shipment stage"
+            />
             <button onClick={() => set((step + 1) % 3)}>
               {step === 2 ? "Replay" : "Next step"}
               <ArrowRight />

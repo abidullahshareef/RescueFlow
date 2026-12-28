@@ -1,4 +1,10 @@
 "use client";
+import { Intake as IntakeChart } from "./Visuals";
+import { Glow, Tabs } from "./Effects";
+import Magnet from "./ui/Magnet";
+import { Timeline } from "./ui/timeline";
+import { Gauge } from "./charts/gauge";
+import { LineSparkline } from "./charts/sparkline";
 import { useEffect, useState, useRef, type ReactNode } from "react";
 import { Roll, Anchored, Pill } from "./Craft";
 import { motion } from "motion/react";
@@ -144,7 +150,7 @@ export function Chart({ o }: { o: Overview }) {
           <i />
           Reattempt set
           <i />
-          Other eligible
+          Total intake
         </div>
         <button
           type="button"
@@ -172,77 +178,82 @@ export function Chart({ o }: { o: Overview }) {
               <span key={n}>{n}</span>
             ))}
           </div>
-          <div className="bars" onMouseLeave={() => choose(null)}>
-            {bs.map((b, i) => (
-              <button
-                key={i}
-                aria-label={
-                  describe(b.at) +
-                  " IST, " +
-                  b.rescued +
-                  " of " +
-                  b.total +
-                  " reattempts"
-                }
-                tabIndex={i === (selected ?? 0) ? 0 : -1}
-                onFocus={() => choose(i)}
-                onBlur={() => choose(null)}
-                onClick={() => choose(i)}
-                onMouseEnter={() => choose(i)}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") {
-                    choose(null);
-                    return;
+          <div className="intake-view">
+            <IntakeChart data={bs} />
+            <div className="bars" onMouseLeave={() => choose(null)}>
+              {bs.map((b, i) => (
+                <button
+                  key={i}
+                  aria-label={
+                    describe(b.at) +
+                    " IST, " +
+                    b.rescued +
+                    " of " +
+                    b.total +
+                    " reattempts"
                   }
-                  const j = (
-                    {
-                      ArrowLeft: i - 1,
-                      ArrowRight: i + 1,
-                      Home: 0,
-                      End: bs.length - 1,
-                    } as Record<string, number>
-                  )[e.key];
-                  if (j !== undefined) {
-                    e.preventDefault();
-                    (
-                      e.currentTarget.parentElement?.children[
-                        Math.min(bs.length - 1, Math.max(0, j))
-                      ] as HTMLElement
-                    )?.focus();
-                  }
-                }}
-              >
-                <span
-                  className="bar-outer"
-                  key={b.at + b.total}
-                  style={{
-                    animationDelay: i * 12 + "ms",
-                    height: (b.total / top) * 100 + "%",
+                  tabIndex={i === (selected ?? 0) ? 0 : -1}
+                  onFocus={() => choose(i)}
+                  onBlur={() => choose(null)}
+                  onClick={() => choose(i)}
+                  onMouseEnter={() => choose(i)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      choose(null);
+                      return;
+                    }
+                    const j = (
+                      {
+                        ArrowLeft: i - 1,
+                        ArrowRight: i + 1,
+                        Home: 0,
+                        End: bs.length - 1,
+                      } as Record<string, number>
+                    )[e.key];
+                    if (j !== undefined) {
+                      e.preventDefault();
+                      (
+                        e.currentTarget.parentElement?.children[
+                          Math.min(bs.length - 1, Math.max(0, j))
+                        ] as HTMLElement
+                      )?.focus();
+                    }
                   }}
                 >
                   <span
-                    style={{ height: (b.rescued / (b.total || 1)) * 100 + "%" }}
-                  />
-                </span>
-              </button>
-            ))}
-            {val && (
-              <div
-                role="tooltip"
-                className="plot-tip"
-                style={{
-                  left:
-                    "clamp(0px, " +
-                    ((selected! + 0.5) * 100) / bs.length +
-                    "% - 72px, 100% - 144px)",
-                }}
-              >
-                <strong>{describe(val.at)} IST</strong>
-                <div>
-                  {val.rescued} of {val.total} set
+                    className="bar-outer"
+                    key={b.at + b.total}
+                    style={{
+                      animationDelay: i * 12 + "ms",
+                      height: (b.total / top) * 100 + "%",
+                    }}
+                  >
+                    <span
+                      style={{
+                        height: (b.rescued / (b.total || 1)) * 100 + "%",
+                      }}
+                    />
+                  </span>
+                </button>
+              ))}
+              {val && (
+                <div
+                  role="tooltip"
+                  className="plot-tip"
+                  style={{
+                    left:
+                      "clamp(0px, " +
+                      ((selected! + 0.5) * 100) / bs.length +
+                      "% - 72px, 100% - 144px)",
+                  }}
+                >
+                  <strong>{describe(val.at)} IST</strong>
+                  <div>
+                    {val.rescued} of {val.total} set
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
           <div className="x-axis">
             {[0, 1, 2, 3, 4].map((i) => {
@@ -328,7 +339,7 @@ export function Stats({ o }: { o: Overview }) {
         ],
         ["Failed operations", o.failed],
       ].map(([l, v], i) => (
-        <div key={l}>
+        <Glow key={l} className="metric">
           <dt>
             {
               [
@@ -341,7 +352,22 @@ export function Stats({ o }: { o: Overview }) {
             {l}
           </dt>
           <dd>{typeof v === "number" ? <Roll value={v} /> : v}</dd>
-        </div>
+          {i < 2 && o.buckets.length > 1 && (
+            <div
+              title={
+                i ? "Reattempts by intake time" : "Eligible intake by time"
+              }
+            >
+              <LineSparkline
+                width={105}
+                height={28}
+                data={o.buckets}
+                dataKey={i ? "rescued" : "total"}
+                color="var(--verified)"
+              />
+            </div>
+          )}
+        </Glow>
       ))}
     </dl>
   );
@@ -402,7 +428,7 @@ export function Desk() {
       <section className="summary paper">
         {o ? <Chart o={o} /> : <Skeleton />}
         {q ? (
-          <section className="attention">
+          <Glow className="attention">
             <p className="eyebrow">
               {diff !== null && diff <= 30 ? (
                 <i className="pulse urgent" />
@@ -445,30 +471,30 @@ export function Desk() {
                 </dd>
               </div>
             </dl>
-            <Link
-              className="btn primary magnet"
-              onPointerMove={(e) => {
-                if (e.pointerType !== "mouse") return;
-                const b = e.currentTarget.getBoundingClientRect();
-                e.currentTarget.style.setProperty(
-                  "--mx",
-                  ((e.clientX - b.left) / b.width - 0.5) * 5 + "px",
-                );
-                e.currentTarget.style.setProperty(
-                  "--my",
-                  ((e.clientY - b.top) / b.height - 0.5) * 3 + "px",
-                );
-              }}
-              href={
-                first
-                  ? "/conversations?id=" + first.conversation_id
-                  : "/shipments"
-              }
-            >
-              {first ? "Review next case" : "View shipments"}
-              <ArrowUpRight />
-            </Link>
-          </section>
+            {count > 0 && (
+              <div title="Share awaiting assignment">
+                <Gauge
+                  orientation="linear"
+                  value={(100 * q.unassigned) / count}
+                  totalNotches={45}
+                  activeFill="var(--attention)"
+                />
+              </div>
+            )}
+            <Magnet padding={70} tilt={4} exclusive>
+              <Link
+                className="btn primary"
+                href={
+                  first
+                    ? "/conversations?id=" + first.conversation_id
+                    : "/shipments"
+                }
+              >
+                {first ? "Review next case" : "View shipments"}
+                <ArrowUpRight />
+              </Link>
+            </Magnet>
+          </Glow>
         ) : (
           <Skeleton />
         )}
@@ -673,23 +699,20 @@ function Queue({
         </div>
       )}
       {review && (
-        <div className="segments" aria-label="Assignment">
-          {["", "unassigned", "claimed"].map((opt, i) => (
-            <button
-              key={opt}
-              aria-pressed={owner === opt}
-              onClick={() => {
-                selectOwner(opt);
-                page(0);
-              }}
-            >
-              {owner === opt && <Pill id="queue-segment" />}
-              {["All cases", "Unassigned", "Claimed"][i]}{" "}
-              {opt && data && (
-                <Roll value={data[opt as "claimed" | "unassigned"]} />
-              )}
-            </button>
-          ))}
+        <div className="segments">
+          <Tabs
+            label="Assignment"
+            names={[
+              "All cases",
+              "Unassigned " + (data?.unassigned ?? ""),
+              "Claimed " + (data?.claimed ?? ""),
+            ]}
+            value={["", "unassigned", "claimed"].indexOf(owner)}
+            onChange={(i) => {
+              selectOwner(["", "unassigned", "claimed"][i]);
+              page(0);
+            }}
+          />
         </div>
       )}
       {error && <Failure message={error} retry={refresh} />}
@@ -936,19 +959,17 @@ function Inspector({ awb, close }: { awb: string; close: () => void }) {
             ))}
           </dl>
           <h3>Case history</h3>
-          <ol className="history">
-            {d.timeline.map((event, i) => (
-              <li key={i} style={{ animationDelay: 40 * i + "ms" }}>
-                <div>
+          <Timeline
+            data={d.timeline.map((event) => ({
+              title: stamp(event.at).slice(0, 6) + " · " + time(event.at),
+              content: (
+                <>
                   <strong>{event.title}</strong>
                   <p>{event.detail}</p>
-                </div>
-                <time>
-                  {stamp(event.at).slice(0, 6)} · {time(event.at)}
-                </time>
-              </li>
-            ))}
-          </ol>
+                </>
+              ),
+            }))}
+          />
           {d.operations.length > 0 && (
             <>
               <h3>Carrier operations</h3>

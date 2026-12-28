@@ -274,8 +274,8 @@ body:has(.rf-drawer) #work {
   border-radius: 10px;
 }
 .tabs > *,
-.stepper button,
-.segments button {
+.stepper > button,
+.segments > button {
   position: relative;
   isolation: isolate;
 }
@@ -289,7 +289,7 @@ body:has(.rf-drawer) #work {
 .stepper .pill-glide {
   background: var(--lime);
 }
-.stepper button[aria-pressed="true"] {
+.stepper > button[aria-pressed="true"] {
   background: transparent;
 }
 .segments .pill-glide {
@@ -297,7 +297,7 @@ body:has(.rf-drawer) #work {
   height: 3px;
   background: var(--chart-confirmed);
 }
-.segments button[aria-pressed="true"]:after {
+.segments > button[aria-pressed="true"]:after {
   display: none;
 }
 .ribbon {
@@ -900,5 +900,343 @@ input[name="awb"] {
   }
   .welcome > header .btn svg {
     display: none;
+  }
+}
+:root {
+  --chart-background: var(--surface);
+  --chart-foreground: var(--ink);
+  --chart-foreground-muted: var(--muted);
+  --chart-label: var(--secondary);
+  --chart-line-primary: var(--verified);
+  --chart-line-secondary: var(--muted);
+  --chart-crosshair: var(--secondary);
+  --chart-grid: var(--divider);
+  --chart-indicator-color: var(--verified);
+  --chart-indicator-secondary-color: var(--muted);
+  --chart-tooltip-background: var(--surface);
+  --chart-marker-background: var(--surface);
+  --chart-marker-foreground: var(--ink);
+  --chart-marker-border: var(--divider);
+  --chart-segment-line: var(--verified);
+  --chart-segment-background: var(--selection);
+}
+.journey,
+.route-map,
+.auth-grid section,
+.auth-art {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+}
+.journey > * {
+  min-width: 0;
+}
+.shader,
+.dots-layer {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+.journey .shader {
+  inset: 0 calc(-1 * var(--pad));
+  background: radial-gradient(ellipse at 85% 40%, #97bc55, transparent 65%);
+  opacity: 0.36;
+  mask-image:
+    linear-gradient(90deg, transparent, #000 115%),
+    linear-gradient(transparent, black 30%, black 72%, transparent);
+  mask-composite: intersect;
+}
+.auth-art {
+  overflow: hidden;
+}
+.auth-art .shader {
+  opacity: 0.56;
+  mask-image: linear-gradient(black, transparent);
+}
+.dots-layer {
+  color: var(--verified);
+  opacity: 0.25;
+  inset: 0 0 auto;
+}
+.dots-layer svg {
+  width: 100%;
+  height: auto;
+}
+.auth-art .dots-layer {
+  color: white;
+  opacity: 0.4;
+}
+.stream {
+  min-height: 222px;
+}
+.stream-row {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 13px 17px;
+  background: #112d26d6;
+  border: 1px solid #e3ffcd44;
+  border-radius: 13px;
+  backdrop-filter: blur(10px);
+}
+.stream-row code {
+  display: block;
+  color: #b9c9c1;
+  font-size: 12px;
+}
+.stream-row span {
+  margin-left: auto;
+  color: #cdfe84;
+  font-size: 13px;
+}
+.intro h1.split-parent {
+  display: block;
+  text-wrap: balance;
+  padding-bottom: 0.07em;
+  animation: none;
+}
+.route-map > div.pointer-events-none {
+  padding: 0;
+}
+.rf-tabs {
+  width: fit-content;
+  max-width: 100%;
+  margin: 14px 0;
+}
+.rf-tabs > div:last-child {
+  display: none;
+}
+.rf-tabs button {
+  cursor: pointer;
+}
+.stepper .rf-tabs {
+  margin: 0;
+}
+.stepper .rf-tabs [role="tablist"] {
+  background: #ffffff14;
+}
+.stepper .rf-tabs button {
+  color: #f2feed;
+}
+.stepper .rf-tabs span {
+  white-space: nowrap;
+}
+.diagram {
+  display: flex;
+  position: relative;
+  justify-content: space-between;
+  margin: 32px 0;
+  font-size: 12px;
+  text-align: center;
+  color: var(--secondary);
+}
+.diagram > div > div {
+  position: relative;
+  margin: 0 auto 10px;
+  border-radius: 14px;
+  z-index: 1;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  border: 1px solid var(--divider);
+  box-shadow: var(--shadow);
+}
+.diagram > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.story-grid .spot {
+  min-width: 0;
+  background-color: var(--surface);
+}
+.case-face {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 8px;
+  text-align: left;
+  width: 100%;
+  height: 100%;
+  padding: 20px;
+  color: #f1f9f1;
+  background: linear-gradient(130deg, #162820, #325341);
+  font-size: 13px;
+}
+.case-face strong {
+  font-size: clamp(18px, 2vw, 32px);
+  color: #d3fa8e;
+}
+.receipt {
+  background: #1f473d;
+}
+.closing > div + div {
+  perspective: 900px;
+}
+.rf-plot,
+.rf-bar,
+.outcome-flow {
+  width: 100%;
+  min-width: 0;
+}
+.rf-plot svg,
+.rf-bar svg,
+.outcome-flow svg,
+.heart-trace svg,
+.attention svg[viewBox]:not(.lucide),
+.refresh-gauge svg {
+  width: 100%;
+  height: 100%;
+  animation: none;
+  stroke-dasharray: none;
+}
+.rf-bar {
+  height: 105px;
+}
+.outcomes {
+  padding: 22px;
+  margin-top: 22px;
+}
+.outcome-flow {
+  height: 150px;
+}
+.heart-trace {
+  width: min(225px, 100%);
+}
+.intake-view {
+  position: relative;
+}
+.intake-view .bars {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+}
+.intake-view .bars:focus-within {
+  opacity: 1;
+}
+.intake-view .bar-outer,
+.intake-view .bars:before {
+  visibility: hidden;
+}
+.plot .y-axis {
+  display: none;
+}
+.trend .plot {
+  padding: 0;
+}
+.metric {
+  min-width: 0;
+}
+.state-card,
+.policy-card {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 12px;
+}
+.policy-card {
+  overflow: visible;
+  margin-block: 14px;
+}
+.state-card a {
+  height: 100%;
+}
+.refresh-gauge {
+  display: inline-block;
+  position: relative;
+  width: 34px;
+  height: 22px;
+}
+.refresh-gauge small {
+  position: absolute;
+  inset: auto 0 0;
+  text-align: center;
+  font-size: 10px;
+}
+.case-rail > div {
+  padding: 0 0 20px;
+}
+.case-rail > div > div.flex {
+  padding-top: 22px;
+  gap: 0;
+}
+.case-rail .sticky {
+  position: relative;
+  top: 0;
+  width: 0;
+  z-index: 1;
+}
+.case-rail .sticky h3 {
+  display: none;
+}
+.case-rail .sticky + div {
+  padding-left: 68px;
+  min-width: 0;
+}
+.case-rail .sticky + div h3 {
+  display: block;
+  margin: 0 0 4px;
+  font: 12px var(--mono, monospace);
+  color: var(--muted);
+}
+.mobile-nav {
+  height: 78px;
+  background: none;
+  border: none;
+  pointer-events: none;
+}
+.mobile-nav > div {
+  pointer-events: auto;
+}
+.rf-pin {
+  gap: 5px;
+}
+.rf-pin > div {
+  width: clamp(26px, 8vw, 42px);
+  height: 44px;
+}
+@media (max-width: 620px) {
+  .rf-tabs [role="tab"],
+  .rf-tabs [aria-hidden="true"] > span {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+  .stepper {
+    gap: 4px;
+  }
+  .stepper > button {
+    font-size: 12px;
+  }
+  .stepper .rf-tabs {
+    max-width: 53%;
+  }
+  .diagram {
+    font-size: 10px;
+  }
+  .intro h1.split-parent {
+    font-size: clamp(42px, 11.8vw, 58px);
+  }
+}
+.dot-matrix {
+  display: inline-block;
+  width: 30px;
+  height: 18px;
+  background: radial-gradient(circle, currentColor 1.5px, transparent 2px) 0
+    0/6px 6px;
+  mask-image: linear-gradient(90deg, #0002, #000, #0002);
+  mask-size: 200%;
+  animation: scan-dots 0.9s infinite alternate;
+}
+@keyframes scan-dots {
+  to {
+    mask-position: 100%;
   }
 }

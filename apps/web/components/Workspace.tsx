@@ -1,4 +1,6 @@
 "use client";
+import Dock from "./ui/Dock";
+import ActionSearchBar from "./ui/action-search-bar";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiRoot } from "./ui";
 import LiveFeed from "./LiveFeed";
@@ -36,6 +38,9 @@ import {
   useData,
 } from "./ui";
 import { AnimatePresence, motion } from "motion/react";
+import { BorderBeam } from "./ui/border-beam";
+import ParticleButton from "./ui/particle-button";
+import { Tabs } from "./Effects";
 import { Preview, Anchored, Pill } from "./Craft";
 import { Mail, Lock, UserRound } from "lucide-react";
 import Welcome from "./Welcome";
@@ -94,19 +99,11 @@ function Session({
       </header>
       <div className="auth-grid">
         <section className="paper">
+          <BorderBeam colorFrom="#94c842" colorTo="#42b495" size={140} />
           <p className="eyebrow">Delivery operations</p>
           {hosted && (
-            <nav className="tabs" aria-label="Account access">
-              {[false, true].map((v) => (
-                <Link
-                  key={String(v)}
-                  href={v ? "/login?create=1" : "/login"}
-                  aria-current={v === create ? "page" : undefined}
-                >
-                  {v === create && <Pill id="authmode" />}
-                  {v ? "Create account" : "Sign in"}
-                </Link>
-              ))}
+            <nav>
+              <AuthTabs create={create} />
             </nav>
           )}
           <h1>{create ? "Create account" : "Sign in"}</h1>
@@ -228,24 +225,35 @@ function Session({
               </>
             )}
             {error && <Failure message={error} />}
-            <Action
+            <ParticleButton
               type="submit"
-              busy={busy && !success}
-              className="primary"
-              disabled={success}
+              status={success ? "success" : busy ? "pending" : "idle"}
+              className="btn primary w-full"
+              disabled={busy || success}
+              icon={create ? <UserPlus /> : <LogIn />}
             >
-              {success ? <Check /> : create ? <UserPlus /> : <LogIn />}
               {create
                 ? "Create account"
                 : demo && !hosted
                   ? "Open local workspace"
                   : "Sign in"}
-            </Action>
+            </ParticleButton>
           </form>
         </section>
         <Preview />
       </div>
     </main>
+  );
+}
+function AuthTabs({ create }: { create: boolean }) {
+  const router = useRouter();
+  return (
+    <Tabs
+      label="Account access"
+      names={["Sign in", "Create account"]}
+      value={Number(create)}
+      onChange={(i) => router.push(i ? "/login?create=1" : "/login")}
+    />
   );
 }
 function Finder({ close }: { close: () => void }) {
@@ -266,48 +274,37 @@ function Finder({ close }: { close: () => void }) {
   }
   return (
     <Dialog title="Search workspace" close={close}>
-      <Command label="Search workspace" shouldFilter={false} loop>
-        {match !== query.trim() && <i className="pulse" />}
-        <Command.Input
-          autoFocus
-          placeholder="Search AWB or jump to a page"
-          value={query}
-          onValueChange={set}
-        />
-        <Command.List>
-          {match === query.trim() &&
-            data?.items.map((r) => (
-              <Command.Item
-                key={r.awb}
-                value={r.awb}
-                onSelect={() => go("/shipments/" + encodeURIComponent(r.awb))}
-              >
-                <BrandIcon name={r.brand} />
-                {r.brand} <span className="mono">{r.awb}</span>
-              </Command.Item>
-            ))}
-          {links
-            .filter(([, name]) =>
-              name.toLowerCase().includes(query.trim().toLowerCase()),
-            )
-            .map(([url, l]) => (
-              <Command.Item key={url} onSelect={() => go(url)}>
-                {l}
-                <ArrowRight />
-              </Command.Item>
-            ))}
-          <Command.Empty>
-            {error ||
-              (!data || match !== query.trim()
-                ? "Searching…"
-                : "No matching shipments or pages")}
-          </Command.Empty>
-        </Command.List>
-      </Command>
+      <ActionSearchBar
+        className="rf-search"
+        label="Search workspace"
+        placeholder="Search AWB or jump to a page"
+        shortcut={false}
+        defaultOpen
+        onQuery={set}
+        defaultRecent={[]}
+        items={[
+          ...(match === query.trim() ? (data?.items ?? []) : []).map((r) => ({
+            id: "/shipments/" + encodeURIComponent(r.awb),
+            label: r.awb + " · " + r.brand,
+            group: "Shipments",
+            icon: <BrandIcon name={r.brand} />,
+          })),
+          ...links.map(([url, label]) => ({
+            id: url,
+            label,
+            group: "Pages",
+            icon: <ArrowRight />,
+          })),
+        ]}
+        onSelect={(item) => go(item.id)}
+      />
+      {match !== query.trim() && <i className="pulse" />}
+      {error && <Failure message={error} />}
     </Dialog>
   );
 }
 function Header({ logout }: { logout: () => void }) {
+  const router = useRouter();
   const path = usePathname(),
     { user } = useApp();
   const [panel, open] = useState(""),
@@ -401,28 +398,28 @@ function Header({ logout }: { logout: () => void }) {
         </div>
       </header>
       <nav className="mobile-nav" aria-label="Quick navigation">
-        {[LayoutDashboard, Layers, Search, InboxIcon, Ellipsis].map((I, i) => {
-          const route = ["dashboard", "shipments", "", "conversations", ""][i],
-            body = (
-              <>
-                <I />
-                {["Desk", "Queue", "Search", "Inbox", "More"][i]}
-              </>
-            );
-          return route ? (
-            <Link
-              key={i}
-              aria-current={route === active ? "page" : undefined}
-              href={"/" + route}
-            >
-              {body}
-            </Link>
-          ) : (
-            <button key={i} onClick={() => open(i === 2 ? "search" : "menu")}>
-              {body}
-            </button>
-          );
-        })}
+        <Dock
+          baseItemSize={42}
+          magnification={50}
+          gap={9}
+          panelHeight={60}
+          items={[LayoutDashboard, Layers, Search, InboxIcon, Ellipsis].map(
+            (I, i) => {
+              const route = ["dashboard", "shipments", "", "conversations", ""][
+                i
+              ];
+              return {
+                icon: <I />,
+                label: ["Desk", "Queue", "Search", "Inbox", "More"][i],
+                active: !!route && route === active,
+                onClick: () =>
+                  route
+                    ? router.push("/" + route)
+                    : open(i === 2 ? "search" : "menu"),
+              };
+            },
+          )}
+        />
       </nav>
       {panel === "search" ? (
         <Finder close={() => open("")} />

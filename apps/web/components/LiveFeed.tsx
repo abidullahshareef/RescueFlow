@@ -1,4 +1,6 @@
 "use client";
+import { Gauge } from "./charts/gauge";
+import ParticleButton from "./ui/particle-button";
 import { AnimatePresence, motion } from "motion/react";
 import { Roll } from "./Craft";
 import { useEffect, useState, useRef } from "react";
@@ -43,6 +45,17 @@ export default function LiveFeed({
   }, [copied]);
   const lock = useRef(false),
     id = useRef("");
+  const [seconds, sec] = useState(30);
+  const [result, status] = useState<"idle" | "success" | "error">("idle");
+  useEffect(() => {
+    const t = setInterval(() => sec((n) => Math.max(0, n - 1)), 1000);
+    return () => clearInterval(t);
+  }, []);
+  useEffect(() => {
+    if (result === "idle") return;
+    const t = setTimeout(() => status("idle"), 2200);
+    return () => clearTimeout(t);
+  }, [result]);
   async function sync(create = false) {
     if (lock.current) return;
     lock.current = true;
@@ -63,7 +76,9 @@ export default function LiveFeed({
       const r = await fetch("/live/feed", { cache: "no-store" });
       if (!r.ok) throw r.status;
       set(await r.json());
+      if (create) status("success");
     } catch (e) {
+      if (create) status("error");
       error(
         e === 429
           ? "Rate limited. Wait 30 seconds before retrying."
@@ -78,6 +93,7 @@ export default function LiveFeed({
   useEffect(() => {
     sync();
     const timer = setInterval(() => {
+      sec(30);
       if (!document.hidden) sync();
     }, 30000);
     return () => clearInterval(timer);
@@ -100,31 +116,28 @@ export default function LiveFeed({
         <div>
           <button disabled={busy} onClick={() => sync()}>
             <RefreshCw className={busy ? "spin" : ""} size={15} />
-            <svg
-              key={data?.at}
-              aria-hidden="true"
-              width="18"
-              height="18"
-              viewBox="0 0 20 20"
-            >
-              <circle
-                className="countdown"
-                cx="10"
-                cy="10"
-                r="8"
-                pathLength="1"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
+            <span className="refresh-gauge" aria-hidden>
+              <Gauge
+                value={(seconds / 30) * 100}
+                totalNotches={30}
+                activeFill="currentColor"
               />
-            </svg>
+              <small>{seconds}</small>
+            </span>
             Refresh
           </button>
           {canCreate ? (
-            <button disabled={busy} onClick={() => sync(true)}>
-              <Plus size={16} />
-              {posting ? "Creating in Dellivery…" : "Create test failure"}
-            </button>
+            <ParticleButton
+              disabled={busy}
+              icon={<Plus />}
+              status={posting ? "pending" : result}
+              onClick={() => sync(true)}
+              pendingLabel="Creating…"
+              successLabel="Created"
+              errorLabel="Retry"
+            >
+              Create test failure
+            </ParticleButton>
           ) : (
             <a className="btn" href="/login">
               <LogIn /> Sign in

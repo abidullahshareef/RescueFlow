@@ -1,4 +1,8 @@
 "use client";
+import { BreakdownChart, Outcomes, HeartTrace } from "./Visuals";
+import { Glow } from "./Effects";
+import ParticleButton from "./ui/particle-button";
+import HoldButton from "./ui/hold-button";
 import { Pill, CopyId, Roll } from "./Craft";
 import { useState, useEffect } from "react";
 import { ArrowUpRight, Check, Clock, Save, Search } from "lucide-react";
@@ -202,14 +206,7 @@ function Heart({ at }: { at: string | null }) {
       className="heart"
       style={{ color: age < 60 ? "var(--verified)" : "var(--attention)" }}
     >
-      <svg viewBox="0 0 120 34" aria-hidden="true">
-        <path
-          d="M0 18H32L39 10L46 28L55 3L65 31L73 18H120"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-        />
-      </svg>
+      {at && <HeartTrace now={now} age={age} />}
       {at ? "Last seen " + age + "s ago" : "Waiting for heartbeat"}
     </div>
   );
@@ -245,13 +242,15 @@ export function Agents() {
             <h2>Conversation states</h2>
             <div className="states">
               {Object.entries(d.states).map(([k, v]) => (
-                <Link key={k} href={"/shipments?state=" + k}>
-                  <Status value={k} />
-                  <strong>
-                    <Roll value={v} />
-                  </strong>
-                  <ArrowUpRight />
-                </Link>
+                <Glow key={k} className="state-card">
+                  <Link href={"/shipments?state=" + k}>
+                    <Status value={k} />
+                    <strong>
+                      <Roll value={v} />
+                    </strong>
+                    <ArrowUpRight />
+                  </Link>
+                </Glow>
               ))}
             </div>
           </section>
@@ -306,6 +305,7 @@ function Breakdown({
   return (
     <section>
       <h2>{name}</h2>
+      {total > 0 && <BreakdownChart values={values} />}
       {total ? (
         Object.entries(values)
           .sort((a, b) => b[1] - a[1])
@@ -357,6 +357,7 @@ export function Analytics() {
             counts once. A scheduled reattempt does not confirm delivery.
           </p>
           <Stats o={o} />
+          <Outcomes total={o.total} rescued={o.rescued} />
           <div className="two-col block">
             <Breakdown name="Failure reasons" values={o.reasons} />
             <Breakdown name="Languages" values={o.languages} />
@@ -562,25 +563,28 @@ function Editor({ brand, done }: { brand: Brand; done: (b: Brand) => void }) {
           {!readOnly && (
             <div className="controls policy-save">
               {isDirty && <b>Unsaved changes</b>}
-              <Action
-                className="primary"
-                disabled={!isDirty || conflict}
-                busy={busy}
+              <ParticleButton
+                type="submit"
+                className="btn primary"
+                icon={<Save />}
+                disabled={!isDirty || conflict || busy}
+                status={busy ? "pending" : "idle"}
               >
-                <Save />
                 Save policy
-              </Action>
-              <button
-                className="btn"
+              </ParticleButton>
+              <HoldButton
+                holdDuration={1200}
                 type="button"
-                disabled={!isDirty}
-                onClick={() => {
+                className="btn"
+                completeLabel="Discarded"
+                disabled={!isDirty || busy}
+                onHoldComplete={() => {
                   reset(brand);
                   err("");
                 }}
               >
-                Discard edits
-              </button>
+                Hold to discard edits
+              </HoldButton>
             </div>
           )}
         </fieldset>
@@ -622,10 +626,12 @@ export function Settings() {
       {error && <Failure message={error} retry={refresh} />}
       {data?.length ? (
         data.map((b, i) => (
-          <details key={b.name} className="paper policy-group" open={i === 0}>
-            <summary>{b.name}</summary>
-            <Editor brand={b} done={() => refresh()} />
-          </details>
+          <Glow key={b.name} className="policy-card">
+            <details className="paper policy-group" open={i === 0}>
+              <summary>{b.name}</summary>
+              <Editor brand={b} done={() => refresh()} />
+            </details>
+          </Glow>
         ))
       ) : data ? (
         <Empty title="No brands configured" />

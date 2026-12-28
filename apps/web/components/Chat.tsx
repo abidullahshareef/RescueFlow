@@ -1,5 +1,10 @@
 "use client";
 
+import AIHandoff from "./ui/ai-handoff";
+import ParticleButton from "./ui/particle-button";
+import HoldButton from "./ui/hold-button";
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "./ui/input-otp";
+import { REGEXP_ONLY_DIGITS } from "input-otp";
 import {
   useEffect,
   useLayoutEffect,
@@ -310,41 +315,56 @@ function Composer({
         if (!locked && !busy && draft.trim()) onSend();
       }}
     >
-      {numeric && (
-        <div className="pin-box" aria-hidden>
-          {Array.from({ length: 6 }, (_, i) => (
-            <span key={i} data-filled={!!draft[i]}>
-              {draft[i] || "·"}
-            </span>
-          ))}
-        </div>
+      {numeric ? (
+        <InputOTP
+          id="chat-input"
+          aria-label={label}
+          maxLength={6}
+          autoComplete="off"
+          pattern={REGEXP_ONLY_DIGITS}
+          disabled={!!locked}
+          readOnly={busy}
+          value={draft}
+          onChange={update}
+        >
+          <InputOTPGroup className="rf-pin">
+            {Array.from({ length: 6 }, (_, i) => (
+              <InputOTPSlot
+                key={i}
+                index={i}
+                className="rounded-sm! border text-lg data-[active=true]:ring-2!"
+              />
+            ))}
+          </InputOTPGroup>
+        </InputOTP>
+      ) : (
+        <textarea
+          id="chat-input"
+          aria-label={label}
+          placeholder={label}
+          rows={1}
+          maxLength={1600}
+          value={draft}
+          inputMode={numeric ? "numeric" : "text"}
+          onChange={(e) => update(e.currentTarget.value)}
+          disabled={!!locked}
+          readOnly={busy}
+          onCompositionStart={() => (composing.current = true)}
+          onCompositionEnd={() => (composing.current = false)}
+          onKeyDown={(e) => {
+            if (
+              e.key !== "Enter" ||
+              e.shiftKey ||
+              e.nativeEvent.isComposing ||
+              composing.current ||
+              matchMedia("(pointer: coarse)").matches
+            )
+              return;
+            e.preventDefault();
+            e.currentTarget.form?.requestSubmit();
+          }}
+        />
       )}
-      <textarea
-        id="chat-input"
-        aria-label={label}
-        placeholder={label}
-        rows={1}
-        maxLength={1600}
-        value={draft}
-        inputMode={numeric ? "numeric" : "text"}
-        onChange={(e) => update(e.currentTarget.value)}
-        disabled={!!locked}
-        readOnly={busy}
-        onCompositionStart={() => (composing.current = true)}
-        onCompositionEnd={() => (composing.current = false)}
-        onKeyDown={(e) => {
-          if (
-            e.key !== "Enter" ||
-            e.shiftKey ||
-            e.nativeEvent.isComposing ||
-            composing.current ||
-            matchMedia("(pointer: coarse)").matches
-          )
-            return;
-          e.preventDefault();
-          e.currentTarget.form?.requestSubmit();
-        }}
-      />
       {!copy && (
         <span>
           {locked ? (
@@ -702,6 +722,29 @@ function Case({
                 {mine ? "Assigned to you" : d.owner || "Unassigned"}
               </span>
             </div>
+            {!terminal(d.state) && d.state !== "ACTION_PENDING" && (
+              <AIHandoff
+                key={d.owner ?? "open"}
+                team="Recovery desk"
+                status={d.owner ? "joined" : "waiting"}
+                position={0}
+                waitHint="Waiting for an operator"
+                message={d.review_reason || d.reason}
+                shared={[d.awb, d.payment, d.reason]}
+                agents={
+                  d.owner
+                    ? [
+                        {
+                          name: d.owner,
+                          initials: d.owner.slice(0, 1),
+                          tone: "bg-lime-200 text-black",
+                        },
+                      ]
+                    : []
+                }
+                reply="Operator assigned. Automation paused."
+              />
+            )}
             {!terminal(d.state) && (
               <p>
                 {d.state === "ACTION_PENDING"
@@ -717,16 +760,17 @@ function Case({
             )}
             {error && <Failure message={error} retry={refresh} />}
             {canEdit && !d.owner && (
-              <Action
-                className="primary"
-                busy={busy === "takeover"}
+              <ParticleButton
+                className="btn primary"
+                icon={<UserRoundCheck />}
+                status={busy === "takeover" ? "pending" : "idle"}
                 disabled={!!busy || !!stale}
                 onClick={async () => {
                   if (await commit("takeover")) toast("Case assigned to you");
                 }}
               >
-                Take over case <UserRoundCheck />
-              </Action>
+                Take over case
+              </ParticleButton>
             )}
             {canEdit && mine && (
               <Action
@@ -747,11 +791,12 @@ function Case({
           </p>
           <div className="chat-actions">
             <Action onClick={() => setResume(null)}>Cancel</Action>
-            <Action
-              busy={busy === "resume"}
-              disabled={d.version !== resume}
-              className="primary"
-              onClick={async () => {
+            <HoldButton
+              holdDuration={1200}
+              completeLabel="Resuming…"
+              disabled={!!busy || d.version !== resume}
+              className="btn primary"
+              onHoldComplete={async () => {
                 if (await commit("resume")) {
                   update("");
                   toast("Agent resumed");
@@ -759,8 +804,8 @@ function Case({
                 setResume(null);
               }}
             >
-              Resume agent
-            </Action>
+              Hold to resume agent
+            </HoldButton>
           </div>
           {d.version !== resume && (
             <p role="alert">
@@ -890,16 +935,18 @@ function ReplyChoices({
                 <AlertDialog.Cancel className="btn">
                   {copy.cancel}
                 </AlertDialog.Cancel>
-                <Action
-                  className="danger"
+                <HoldButton
+                  holdDuration={1200}
+                  completeLabel={d.choices[0]}
+                  className="btn danger"
                   disabled={disabled}
-                  onClick={() => {
+                  onHoldComplete={() => {
                     setDestructive(false);
                     choose(d.choices[0]);
                   }}
                 >
-                  {d.choices[0]}
-                </Action>
+                  Hold · {d.choices[0]}
+                </HoldButton>
               </div>
             </AlertDialog.Content>
           </AlertDialog.Portal>
@@ -1113,9 +1160,7 @@ function CustomerThread({ id }: { id: string }) {
             )}
             {!!busy && !stopping && !closed && (
               <div role="status" className="chat-processing">
-                <span />
-                <span />
-                <span />
+                <i className="dot-matrix" aria-hidden />
                 {copy.processing}
               </div>
             )}

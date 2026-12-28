@@ -1,4 +1,11 @@
 "use client";
+import { Tabs, Flow, Stream, Glow, MapDots, Backdrop } from "./Effects";
+import { NumberTicker } from "./ui/number-ticker";
+import { BentoGrid } from "./ui/bento-grid";
+import CardFlip from "./ui/card-flip";
+import AIHandoff from "./ui/ai-handoff";
+import AIToolApproval from "./ui/ai-tool-approval";
+import { Intake } from "./Visuals";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { motion, useReducedMotion, MotionConfig } from "motion/react";
 import NumberFlow from "@number-flow/react";
@@ -233,7 +240,14 @@ export function Story({ signed }: { signed: boolean }) {
     <>
       <dl className="ribbon">
         {[
-          ["Open sandbox reports", feed ? <Roll value={feed.total} /> : "—"],
+          [
+            "Open sandbox reports",
+            feed ? (
+              <NumberTicker value={feed.total} className="text-inherit" />
+            ) : (
+              "—"
+            ),
+          ],
           ["Language options", "04"],
           ["Replies after STOP", "0"],
           ["Confirmation source", "Carrier ledger"],
@@ -252,18 +266,13 @@ export function Story({ signed }: { signed: boolean }) {
             <br />
             four ways to reply.
           </h2>
-          <div className="tabs">
-            {scripts.map(([name], i) => (
-              <button
-                key={name}
-                aria-pressed={i === lang}
-                onClick={() => language(i)}
-              >
-                {lang === i && <Pill id="lang" />}
-                {name}
-              </button>
-            ))}
-          </div>
+          <Tabs
+            label="Language"
+            names={scripts.map((x) => x[0])}
+            value={lang}
+            onChange={language}
+          />
+          <Flow stopped={choice === 3} />
           <ol className="progress-list">
             {states.map((s, i) => (
               <li key={s} className={i <= stage ? "done" : ""}>
@@ -320,7 +329,28 @@ export function Story({ signed }: { signed: boolean }) {
               ))}
             </div>
           ) : (
-            stage === 1 && (
+            stage === 1 &&
+            (choice === 1 ? (
+              <AIToolApproval
+                calls={[
+                  {
+                    id: "retry",
+                    tool: "Reattempt",
+                    title: "Confirm reattempt",
+                    input: words[2],
+                    state: "approval-requested",
+                    destructive: true,
+                  },
+                ]}
+                onRespond={(_, ok) => {
+                  if (ok) set(2);
+                  else {
+                    choose(0);
+                    set(0);
+                  }
+                }}
+              />
+            ) : (
               <button
                 className="btn primary"
                 onClick={() => {
@@ -334,83 +364,116 @@ export function Story({ signed }: { signed: boolean }) {
                   : "Confirm reattempt"}
                 <ArrowRight />
               </button>
-            )
+            ))
           )}
         </div>
       </section>
-      <section className="story-grid" id="workflow">
-        <article className="spot">
-          <p className="eyebrow">
-            <ShieldCheck /> Decision checks
-          </p>
-          <h3>{gates[gate]}</h3>
-          <p>
-            {
-              [
-                "Suggest a new window without changing the order.",
-                "Wait for a clear yes before requesting a change.",
-                "Check the carrier record before counting a rescue.",
-              ][gate]
-            }
-          </p>
-          <button className="btn" onClick={() => advance((gate + 1) % 3)}>
-            {gate === 2 ? "Restart" : gates[gate + 1]}
-            <ArrowRight />
-          </button>
-        </article>
-        <article className="spot">
-          <p className="eyebrow">
-            <Radio /> Dellivery sandbox
-          </p>
-          {feed?.rows.slice(0, 3).map((r) => (
-            <div className="preview-row" key={r.awb}>
-              {r.brand}
-              <code>{r.awb}</code>
-              <CopyId value={r.awb} />
-            </div>
-          ))}
-          <Link href="/live">
-            View live feed <ArrowRight />
-          </Link>
-        </article>
-        <article className="spot">
-          <p className="eyebrow">
-            <Lock /> Operator handoff
-          </p>
-          <h3>{owner ? owner + " owns the case" : "One case, one owner"}</h3>
-          <div className="controls">
-            {["Mira", "Ravi"].map((name) => (
-              <button
-                className="btn"
-                disabled={!!owner}
-                key={name}
-                onClick={() => claim(name)}
-              >
-                {owner === name ? <Check /> : owner ? <Lock /> : null}
-                {name}
-              </button>
+      <section id="workflow">
+        <BentoGrid className="story-grid max-w-none md:auto-rows-auto">
+          <Glow className="spot">
+            <p className="eyebrow">
+              <ShieldCheck /> Decision checks
+            </p>
+            <CardFlip
+              label="Flip sample shipment"
+              className="w-full h-36"
+              faceClassName="rounded-xl"
+              front={
+                <div className="case-face">
+                  RF 0248 · Attempt 01<strong>Missed delivery</strong>Flip for
+                  carrier receipt ↗
+                </div>
+              }
+              back={
+                <div className="case-face receipt">
+                  RF 0248 · Attempt 02<strong>✓ Reattempt verified</strong>
+                  Example receipt · Flip back
+                </div>
+              }
+            />
+            <h3>{gates[gate]}</h3>
+            <p>
+              {
+                [
+                  "Suggest a new window without changing the order.",
+                  "Wait for a clear yes before requesting a change.",
+                  "Check the carrier record before counting a rescue.",
+                ][gate]
+              }
+            </p>
+            <button className="btn" onClick={() => advance((gate + 1) % 3)}>
+              {gate === 2 ? "Restart" : gates[gate + 1]}
+              <ArrowRight />
+            </button>
+          </Glow>
+          <Glow className="spot">
+            <p className="eyebrow">
+              <Radio /> Dellivery sandbox
+            </p>
+            <MapDots />
+            {feed?.rows.slice(0, 3).map((r) => (
+              <div className="preview-row" key={r.awb}>
+                {r.brand}
+                <code>{r.awb}</code>
+                <CopyId value={r.awb} />
+              </div>
             ))}
-            {owner && (
-              <button className="btn" onClick={() => claim("")}>
-                Release
-              </button>
-            )}
-          </div>
-        </article>
-        <article className="spot">
-          <p className="eyebrow">
-            <Clock3 /> Cutoff priority · Example
-          </p>
-          <h3>Review the tightest windows first.</h3>
-          {[8, 24, 40].map((v) => (
-            <div className="preview-row" key={v}>
-              {v} min
-              <span className="track">
-                <i style={{ width: (50 - v) * 2 + "%" }} />
-              </span>
+            <Link href="/live">
+              View live feed <ArrowRight />
+            </Link>
+          </Glow>
+          <Glow className="spot">
+            <p className="eyebrow">
+              <Lock /> Operator handoff
+            </p>
+            <AIHandoff
+              message="An operator can review the address."
+              team="Recovery team"
+              status={owner ? "joined" : "waiting"}
+              position={1}
+              agents={(owner ? [owner] : ["Mira", "Ravi"]).map((name) => ({
+                name,
+                initials: name[0],
+                tone: "bg-lime-200 text-black",
+              }))}
+              reply="I’ll check the delivery instructions."
+            />
+            <h3>{owner ? owner + " owns the case" : "One case, one owner"}</h3>
+            <div className="controls">
+              {["Mira", "Ravi"].map((name) => (
+                <button
+                  className="btn"
+                  disabled={!!owner}
+                  key={name}
+                  onClick={() => claim(name)}
+                >
+                  {owner === name ? <Check /> : owner ? <Lock /> : null}
+                  {name}
+                </button>
+              ))}
+              {owner && (
+                <button className="btn" onClick={() => claim("")}>
+                  Release
+                </button>
+              )}
             </div>
-          ))}
-        </article>
+          </Glow>
+          <Glow className="spot">
+            <p className="eyebrow">
+              <Clock3 /> Cutoff priority · Example
+            </p>
+            <h3>Review the tightest windows first.</h3>
+            <Intake
+              data={[8, 14, 9, 21, 18, 30, 24, 32, 37, 40].map((total, i) => ({
+                total,
+                rescued: Math.round(total * 0.6),
+                at: new Date(Date.UTC(2026, 0, 1, i)).toISOString(),
+              }))}
+              mini
+            />
+            <small>Example intake by hour · reports and reattempts</small>
+          </Glow>
+        </BentoGrid>
       </section>
       <section className="split-story closing">
         <div>
@@ -437,8 +500,9 @@ export function Story({ signed }: { signed: boolean }) {
           ].map((t, i) => (
             <motion.p
               key={i}
-              initial={false}
-              whileInView={{ opacity: 1 }}
+              style={{ top: 100 + i * 38 }}
+              initial={{ rotateX: 12, scale: 0.93 }}
+              whileInView={{ rotateX: 0, scale: 1 }}
               viewport={{ amount: 0.7 }}
             >
               <b>0{i + 1}</b>
@@ -451,33 +515,19 @@ export function Story({ signed }: { signed: boolean }) {
   );
 }
 export function Preview() {
-  const [active, set] = useState(0);
-  useEffect(() => {
-    if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
-    const t = setInterval(() => set((n) => (n + 1) % 3), 4500);
-    return () => clearInterval(t);
-  }, []);
   return (
     <aside className="auth-art">
+      <Backdrop />
+      <MapDots />
       <p className="eyebrow">
-        <Truck /> Example case · DLV82740193
+        <Truck /> Dellivery sandbox
       </p>
       <h2>
         Follow the recovery
         <br />
         as it happens.
       </h2>
-      {[
-        "Address confirmed in Hinglish",
-        "Operator takeover · 14 min left",
-        "Reattempt verified in carrier ledger",
-      ].map((s, i) => (
-        <button key={s} aria-pressed={active === i} onClick={() => set(i)}>
-          <span>0{i + 1}</span>
-          {s}
-          {i <= active && <Check />}
-        </button>
-      ))}
+      <Stream />
     </aside>
   );
 }
