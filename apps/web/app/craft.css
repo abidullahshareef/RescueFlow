@@ -1240,3 +1240,37 @@ input[name="awb"] {
     mask-position: 100%;
   }
 }
+.rf-tabs [role="tab"],
+.rf-tabs [role="tablist"] > [aria-hidden="true"] > span {
+  font:
+    500 14px/20px Geist,
+    "Noto Sans Tamil",
+    "Noto Sans Devanagari",
+    sans-serif;
+  padding: 8px 14px;
+  max-width: none;
+}
+.rf-tabs [role="tablist"] > [aria-hidden="true"] {
+  border-radius: inherit;
+}
+.rf-tabs [role="tablist"] > [aria-hidden="true"] > span {
+  color: #172008;
+}
+.attention {
+  background: var(--surface);
+}
+.refresh-gauge {
+  overflow: hidden;
+  flex: none;
+}
+.refresh-gauge small {
+  bottom: -1px;
+  font-size: 9px;
+}
+@media (max-width: 620px) {
+  .rf-tabs [role="tab"],
+  .rf-tabs [role="tablist"] > [aria-hidden="true"] > span {
+    padding: 7px 8px;
+    font-size: 12px;
+  }
+}

@@ -118,8 +118,11 @@ export default function LiveFeed({
             <RefreshCw className={busy ? "spin" : ""} size={15} />
             <span className="refresh-gauge" aria-hidden>
               <Gauge
+                width={32}
+                height={22}
+                minWidth={0}
                 value={(seconds / 30) * 100}
-                totalNotches={30}
+                totalNotches={18}
                 activeFill="currentColor"
               />
               <small>{seconds}</small>

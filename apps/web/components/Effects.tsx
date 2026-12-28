@@ -15,9 +15,11 @@ const MapLayer = dynamic(
 const colors = ["#203e33", "#a3d65a", "#30644d", "#141f22"];
 export function Backdrop() {
   const reduced = useReducedMotion();
+  const [mounted, mount] = useState(false);
+  useEffect(() => mount(true), []);
   return (
     <div aria-hidden className="shader">
-      {!reduced && (
+      {mounted && !reduced && (
         <Grainient
           colors={colors}
           dpr={1}
@@ -57,6 +59,13 @@ export function Glow({
   return (
     <SpotlightCard
       className={className}
+      style={
+        {
+          "--spotlight-card-surface": "var(--surface)",
+          "--spotlight-card-shadow": "var(--shadow)",
+          "--spotlight-card-border": "var(--divider)",
+        } as React.CSSProperties
+      }
       proximity={80}
       borderGlow={0.6}
       flare

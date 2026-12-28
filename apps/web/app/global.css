@@ -138,23 +138,25 @@ p,
 .muted {
   color: var(--muted);
 }
-a,
-button {
-  color: inherit;
-  background: none;
-  border: none;
-  text-decoration: none;
-  cursor: pointer;
-}
-button,
-input,
-select,
-textarea {
-  font: inherit;
-  color: inherit;
-  margin: 0;
-  padding: 0;
-  max-width: 100%;
+@layer base {
+  a,
+  button {
+    color: inherit;
+    background: none;
+    border: none;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+    margin: 0;
+    padding: 0;
+    max-width: 100%;
+  }
 }
 a,
 button,
