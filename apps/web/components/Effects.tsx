@@ -35,15 +35,17 @@ export function MapDots() {
   return (
     <div className="dots-layer" aria-hidden>
       <MapLayer
-        width={560}
-        height={246}
-        mapSamples={2300}
+        width={260}
+        height={290}
+        dotRadius={1.45}
+        mapSamples={5000}
         dotColor="currentColor"
         markerColor="#c5fa72"
         markers={[
           { lat: 28.61, lng: 77.21, pulse: true, size: 4 },
-          { lat: 13, lng: 80.2, size: 3 },
-          { lat: 19, lng: 72.88, size: 3 },
+          { lat: 12.97, lng: 77.59, size: 3, pulse: true },
+          { lat: 17.39, lng: 78.49, size: 3, pulse: true },
+          { lat: 19, lng: 72.88, size: 3, pulse: true },
         ]}
       />
     </div>
@@ -116,10 +118,10 @@ export function Flow({ stopped }: { stopped: boolean }) {
           </div>
           {
             [
-              "Failed NDR",
-              "Engine",
-              stopped ? "STOP" : "Consent",
-              stopped ? "Blocked" : "Readback",
+              "Inbound NDR",
+              "Policy engine",
+              stopped ? "STOP" : "Customer consent",
+              stopped ? "Blocked" : "Carrier ledger",
             ][i]
           }
         </div>

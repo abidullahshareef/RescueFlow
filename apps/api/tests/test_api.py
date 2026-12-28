@@ -106,6 +106,11 @@ def test_recovery_metrics(client):
     assert not worker.tick()
     final = client.get(path).json()
     assert final["total"] == final["resolved"] == final["rescued"] == 1
+    for key in ("contacted", "resolved", "failed"):
+        assert sum(b[key] for b in final["buckets"]) == final[key]
+    assert sum(row.get("Reattempt set", 0) for row in final["language_outcomes"].values()) == 1
+    for lang, row in final["language_outcomes"].items():
+        assert sum(row.values()) == final["languages"][lang]
     assert final["failed"] == 0 and final["average_minutes"] >= 0
     assert sum(b["rescued"] for b in final["buckets"]) == 1
     assert final["brands"] == [{"name": "Orbit", "total": 1, "rescued": 1}]

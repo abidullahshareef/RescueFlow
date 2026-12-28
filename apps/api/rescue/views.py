@@ -178,15 +178,15 @@ def stats(s, brand, hours):
     q = query(Case).where(Case.created >= start, Case.created <= end)
     if brand and brand.lower() != "all":
         q = q.where(Case.brand == brand)
-    failed = s.scalar(
-        select(func.count(Operation.id)).where(
-            Operation.tenant == SCOPE,
-            Operation.status == "FAILED",
-            Operation.case_id.in_(q.with_only_columns(Case.id)),
-        )
+    failures = (
+        select(Operation.case_id, func.count(Operation.id).label("failed"))
+        .where(Operation.tenant == SCOPE, Operation.status == "FAILED")
+        .group_by(Operation.case_id)
+        .subquery()
     )
     data = s.execute(
-        q.with_only_columns(
+        q.outerjoin(failures, failures.c.case_id == Case.id).with_only_columns(
+            func.coalesce(failures.c.failed, 0).label("failed"),
             Case.brand,
             Case.state,
             Case.language,
@@ -203,20 +203,41 @@ def stats(s, brand, hours):
         {"at": iso(start + i * hours * 3600 // count), "total": 0, "rescued": 0} for i in range(count)
     ]
     brands = {}
+    flows = {}
     for r in data:
         item = brands.setdefault(r.brand, {"name": r.brand, "total": 0, "rescued": 0})
         bucket = buckets[min(count - 1, (r.created - start) * count // (hours * 3600))]
+        bucket["contacted"] = bucket.get("contacted", 0) + int(r.contacted)
+        bucket["failed"] = bucket.get("failed", 0) + r.failed
+        if r.state == "RESOLVED":
+            bucket["resolved"] = bucket.get("resolved", 0) + 1
+            bucket["seconds"] = bucket.get("seconds", 0) + r.updated - r.created
+        outcome = {
+            "HUMAN_REVIEW": "Review",
+            "OPTED_OUT": "Opted out",
+        }.get(r.state, "Other")
+        if r.outcome == "reattempt":
+            outcome = "Reattempt set"
+        flows.setdefault(r.language, Counter())[outcome] += 1
         for target in (item, bucket):
             target["total"] += 1
             target["rescued"] += int(r.outcome == "reattempt")
+    for bucket in buckets:
+        for key in ("contacted", "failed", "resolved"):
+            bucket.setdefault(key, 0)
+        seconds = bucket.pop("seconds", 0)
+        bucket["average_minutes"] = (
+            round(seconds / bucket["resolved"] / 60, 1) if bucket["resolved"] else None
+        )
     return {
+        "language_outcomes": flows,
         "as_of": iso(end),
         "total": len(data),
         "rescued": sum(i["rescued"] for i in buckets),
         "buckets": buckets,
         "contacted": sum(r.contacted for r in data),
         "resolved": len(durations),
-        "failed": failed,
+        "failed": sum(r.failed for r in data),
         "average_minutes": round(sum(durations) / len(durations) / 60, 1) if durations else None,
         "reasons": Counter(r.reason for r in data),
         "languages": Counter(r.language for r in data),

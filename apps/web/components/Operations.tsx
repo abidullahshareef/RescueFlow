@@ -357,7 +357,7 @@ export function Analytics() {
             counts once. A scheduled reattempt does not confirm delivery.
           </p>
           <Stats o={o} />
-          <Outcomes total={o.total} rescued={o.rescued} />
+          <Outcomes o={o} />
           <div className="two-col block">
             <Breakdown name="Failure reasons" values={o.reasons} />
             <Breakdown name="Languages" values={o.languages} />
@@ -576,6 +576,8 @@ function Editor({ brand, done }: { brand: Brand; done: (b: Brand) => void }) {
                 holdDuration={1200}
                 type="button"
                 className="btn"
+                aria-label="Discard edits"
+                aria-description="Hold for 1.2 seconds to discard your edits."
                 completeLabel="Discarded"
                 disabled={!isDirty || busy}
                 onHoldComplete={() => {

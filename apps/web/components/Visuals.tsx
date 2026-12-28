@@ -47,7 +47,7 @@ export function Intake({
         />
         <Area
           dataKey="Reattempts"
-          fill="var(--verified)"
+          fill="var(--chart-confirmed)"
           stroke="var(--verified)"
         />
         <ChartTooltip />
@@ -67,60 +67,105 @@ export function BreakdownChart({ values }: { values: Record<string, number> }) {
   return (
     <BarChart
       className="rf-bar"
+      orientation="horizontal"
       data={Object.entries(values)
         .sort((a, b) => b[1] - a[1])
         .map(([name, Reports]) => ({ name, Reports }))}
       xDataKey="name"
       margin={{ top: 6, bottom: 6, right: 5, left: 5 }}
     >
-      <Bar dataKey="Reports" fill="var(--verified)" />
+      <Bar dataKey="Reports" fill="var(--chart-confirmed)" />
       <ChartTooltip />
     </BarChart>
   );
 }
-export function Outcomes({
-  total,
-  rescued,
-}: {
-  total: number;
-  rescued: number;
-}) {
-  if (!total) return null;
-  const outcomes = [
-    { name: "Reattempt set", value: rescued },
-    { name: "Other eligible", value: total - rescued },
-  ].filter((x) => x.value > 0);
+const colors: Record<string, string> = {
+  "Reattempt set": "var(--chart-confirmed)",
+  Review: "var(--attention)",
+  "Opted out": "var(--failure)",
+  Other: "var(--field-edge)",
+};
+export function Outcomes({ o }: { o: import("./types").Overview }) {
+  const [selected, filter] = useState("");
+  const entries = Object.entries(o.language_outcomes ?? {});
+  if (!entries.length) return null;
+  const scoped = entries.filter(([name]) => !selected || name === selected);
+  const rows = scoped.length ? scoped : entries;
+  const outcomes = Object.keys(colors)
+    .map((name) => ({
+      name,
+      value: rows.reduce((n, [, v]) => n + (v[name] ?? 0), 0),
+    }))
+    .filter((x) => x.value);
+  const totals = rows.map(([, v]) =>
+    Object.values(v).reduce((sum, n) => sum + n, 0),
+  );
+  const total = totals.reduce((a, b) => a + b, 0);
+  const nodes = [
+    { name: "Eligible" },
+    ...rows.map(([name]) => ({ name })),
+    ...outcomes.map(({ name }) => ({ name })),
+  ];
+  const links = rows.flatMap(([, v], i) => [
+    { source: 0, target: i + 1, value: totals[i] },
+    ...outcomes.flatMap(({ name }, j) =>
+      v[name]
+        ? [{ source: i + 1, target: rows.length + 1 + j, value: v[name] }]
+        : [],
+    ),
+  ]);
+  const color = (_: unknown, i: number) =>
+    colors[nodes[i]?.name] ?? (i ? "#619988" : "#788c81");
   return (
     <section className="paper outcomes">
-      <h2>Recovery outcomes</h2>
-      <SankeyChart
-        className="outcome-flow"
-        data={{
-          nodes: [
-            { name: "Eligible" },
-            ...outcomes.map(({ name }) => ({ name })),
-          ],
-          links: outcomes.map(({ value }, i) => ({
-            source: 0,
-            target: i + 1,
-            value,
-          })),
-        }}
-      >
-        <SankeyLink
-          getNodeColor={(_, i) => ["#739b88", "#73b53e", "#d29458"][i]}
-        />
-        <SankeyNode
-          showLabels={false}
-          getNodeColor={(_, i) => ["#739b88", "#73b53e", "#d29458"][i]}
-        />
-      </SankeyChart>
       <div className="flex-between">
-        <strong>{total} eligible</strong>
+        <h2>Recovery by language</h2>
+        <select
+          aria-label="Show recovery outcomes for"
+          className="btn"
+          value={scoped.length ? selected : ""}
+          onChange={(e) => filter(e.currentTarget.value)}
+        >
+          <option value="">All languages</option>
+          {entries.map(([name]) => (
+            <option key={name}>{name}</option>
+          ))}
+        </select>
+      </div>
+      <div className="flow-labels">
+        <span>Eligible reports</span>
+        <span>Language</span>
+        <span>Outcome</span>
+      </div>
+      <SankeyChart
+        key={selected}
+        className="outcome-flow"
+        data={{ nodes, links }}
+        nodeWidth={9}
+        nodePadding={18}
+        margin={{ left: 6, right: 6, top: 6, bottom: 6 }}
+      >
+        <SankeyLink getNodeColor={color} />
+        <SankeyNode showLabels={false} getNodeColor={color} />
+      </SankeyChart>
+      <div className="flow-key">
+        <strong>{total.toLocaleString("en-IN")}</strong>
         <div>
-          {outcomes.map((x) => (
-            <p key={x.name}>
-              {x.value} · {x.name}
+          {rows.map(([name], i) => (
+            <button
+              key={name}
+              onClick={() => filter(selected === name ? "" : name)}
+              aria-pressed={selected === name}
+            >
+              {name} · {totals[i]}
+            </button>
+          ))}
+        </div>
+        <div>
+          {outcomes.map(({ name, value }) => (
+            <p key={name}>
+              <i style={{ background: colors[name] }} />
+              {name} · {value}
             </p>
           ))}
         </div>

@@ -64,7 +64,7 @@ export function DottedMap<M extends Marker = Marker>({
   ...svgProps
 }: DottedMapProps<M>) {
   const { points, addMarkers } = React.useMemo(
-    () => createMap({ width, height, mapSamples }),
+    () => createMap({ width, height, mapSamples, countries:["IND"],region:{lat:{min:6,max:38},lng:{min:66,max:99}} }),
     [width, height, mapSamples]
   )
   const processedMarkers = addMarkers(markers)

@@ -385,6 +385,7 @@ function HoldToAllow({ onConfirm }: { onConfirm: () => void }) {
   );
 }
 
+export const approvalSurface="rounded-xl bg-white p-3 shadow-[0_1px_2px_rgb(0_0_0/0.04)] outline-hidden ring-1 ring-black/5 dark:bg-zinc-900 dark:ring-white/10";
 function ApprovalCard({
   call,
   onRespond,
@@ -400,7 +401,7 @@ function ApprovalCard({
     // biome-ignore lint/a11y/noNoninteractiveElementInteractions: Escape bubbles up from the card's own buttons and checkbox
     <section
       aria-labelledby={titleId}
-      className="rounded-xl bg-white p-3 shadow-[0_1px_2px_rgb(0_0_0/0.04)] outline-hidden ring-1 ring-black/5 dark:bg-zinc-900 dark:ring-white/10"
+      className={approvalSurface}
       data-call-id={call.id}
       onKeyDown={(event) => {
         if (event.key === "Escape") {

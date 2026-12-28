@@ -56,7 +56,16 @@ export type Overview = {
   resolved: number;
   average_minutes: number | null;
   failed: number;
-  buckets: { at: string; total: number; rescued: number }[];
+  language_outcomes?: Record<string, Record<string, number>>;
+  buckets: {
+    at: string;
+    total: number;
+    rescued: number;
+    contacted?: number;
+    resolved?: number;
+    failed?: number;
+    average_minutes?: number | null;
+  }[];
   reasons: Record<string, number>;
   languages: Record<string, number>;
   brands: { name: string; total: number; rescued: number }[];

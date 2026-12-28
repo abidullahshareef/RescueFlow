@@ -351,22 +351,41 @@ export function Stats({ o }: { o: Overview }) {
             }
             {l}
           </dt>
-          <dd>{typeof v === "number" ? <Roll value={v} /> : v}</dd>
-          {i < 2 && o.buckets.length > 1 && (
-            <div
-              title={
-                i ? "Reattempts by intake time" : "Eligible intake by time"
-              }
-            >
-              <LineSparkline
-                width={105}
-                height={28}
-                data={o.buckets}
-                dataKey={i ? "rescued" : "total"}
-                color="var(--verified)"
-              />
-            </div>
-          )}
+          <dd>
+            {typeof v === "number" ? (
+              <Roll value={v} />
+            ) : i === 2 && o.average_minutes !== null ? (
+              <>
+                <Roll value={o.average_minutes} /> min
+              </>
+            ) : (
+              v
+            )}
+          </dd>
+          {(() => {
+            const key = (
+              ["contacted", "resolved", "average_minutes", "failed"] as const
+            )[i];
+            const data = o.buckets.flatMap((b) => {
+              const value = b[key];
+              return typeof value === "number" ? [{ value }] : [];
+            });
+            return data.length > 1 ? (
+              <div title={l + " by intake time"}>
+                <LineSparkline
+                  width={105}
+                  height={28}
+                  data={data}
+                  dataKey="value"
+                  color={
+                    i === 3 && o.failed
+                      ? "var(--attention)"
+                      : "var(--chart-confirmed)"
+                  }
+                />
+              </div>
+            ) : null;
+          })()}
         </Glow>
       ))}
     </dl>
@@ -703,7 +722,7 @@ function Queue({
           <Tabs
             label="Assignment"
             names={[
-              "All cases",
+              "All cases " + (data ? data.claimed + data.unassigned : ""),
               "Unassigned " + (data?.unassigned ?? ""),
               "Claimed " + (data?.claimed ?? ""),
             ]}

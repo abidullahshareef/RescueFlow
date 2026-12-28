@@ -177,7 +177,15 @@ export default function LiveFeed({
             data-new={created === r.awb}
             key={r.awb}
           >
-            <b>{r.brand}</b>
+            <b>
+              {r.brand}
+              {created === r.awb && (
+                <small className="verified-feed">
+                  <Check />
+                  Verified in feed
+                </small>
+              )}
+            </b>
             <button
               aria-label={"Copy tracking number " + r.awb}
               onClick={async () => {

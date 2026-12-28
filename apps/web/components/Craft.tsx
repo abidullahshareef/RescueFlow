@@ -227,13 +227,19 @@ export function Story({ signed }: { signed: boolean }) {
   const words = scripts[lang];
   useEffect(() => {
     const c = new AbortController();
-    fetch("/live/feed", { signal: c.signal })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((v) => {
-        if (v?.rows) update(v);
-      })
-      .catch(() => {});
-    return () => c.abort();
+    const refresh = () =>
+      fetch("/live/feed", { cache: "no-store", signal: c.signal })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((v) => {
+          if (v?.rows) update(v);
+        })
+        .catch(() => {});
+    refresh();
+    const timer = setInterval(refresh, 30000);
+    return () => {
+      clearInterval(timer);
+      c.abort();
+    };
   }, []);
   const gates = ["Proposal", "Explicit consent", "Ledger readback"];
   return (
@@ -248,7 +254,10 @@ export function Story({ signed }: { signed: boolean }) {
               "—"
             ),
           ],
-          ["Language options", "04"],
+          [
+            "Language options",
+            <NumberTicker value={scripts.length} className="text-inherit" />,
+          ],
           ["Replies after STOP", "0"],
           ["Confirmation source", "Carrier ledger"],
         ].map(([k, v]) => (
@@ -380,13 +389,13 @@ export function Story({ signed }: { signed: boolean }) {
               faceClassName="rounded-xl"
               front={
                 <div className="case-face">
-                  RF 0248 · Attempt 01<strong>Missed delivery</strong>Flip for
-                  carrier receipt ↗
+                  DLV82740193 · Attempt 01<strong>Failed COD delivery</strong>
+                  Flip for carrier receipt ↗
                 </div>
               }
               back={
                 <div className="case-face receipt">
-                  RF 0248 · Attempt 02<strong>✓ Reattempt verified</strong>
+                  DLV82740193 · Attempt 02<strong>✓ Reattempt verified</strong>
                   Example receipt · Flip back
                 </div>
               }

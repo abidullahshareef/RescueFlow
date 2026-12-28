@@ -1,5 +1,6 @@
 "use client";
 
+import { approvalSurface } from "./ui/ai-tool-approval";
 import AIHandoff from "./ui/ai-handoff";
 import ParticleButton from "./ui/particle-button";
 import HoldButton from "./ui/hold-button";
@@ -793,6 +794,8 @@ function Case({
             <Action onClick={() => setResume(null)}>Cancel</Action>
             <HoldButton
               holdDuration={1200}
+              aria-label="Resume agent"
+              aria-description="Hold for 1.2 seconds to confirm."
               completeLabel="Resuming…"
               disabled={!!busy || d.version !== resume}
               className="btn primary"
@@ -896,7 +899,9 @@ function ReplyChoices({
   return (
     <div
       key={d.version}
-      className={"chat-choices" + (reviewing ? " is-review" : "")}
+      className={
+        "chat-choices" + (reviewing ? " is-review " + approvalSurface : "")
+      }
       role="group"
       aria-label={copy.response}
     >
@@ -1125,6 +1130,19 @@ function CustomerThread({ id }: { id: string }) {
         </section>
       ) : (
         <section className="customer-content">
+          {d.stage === "landmark" && (
+            <p className="pin-confirmed" role="status">
+              <CheckCircle2 />
+              {(
+                {
+                  हिंदी: "इस पिन कोड पर डिलीवरी उपलब्ध है",
+                  Hindi: "इस पिन कोड पर डिलीवरी उपलब्ध है",
+                  Hinglish: "Is PIN par delivery available hai",
+                  Tamil: "இந்த அஞ்சல் குறியீட்டில் விநியோகம் கிடைக்கும்",
+                } as Record<string, string>
+              )[d.language] ?? "Delivery available for this PIN"}
+            </p>
+          )}
           <div className="customer-order">
             <BrandIcon name={d.brand} />
             <strong>{d.brand}</strong>
